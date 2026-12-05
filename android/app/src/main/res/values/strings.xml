@@ -66,6 +66,14 @@
     <string name="pdf_ready">PDF 报告已生成</string>
     <string name="pdf_fail">PDF 生成失败</string>
 
+    <!-- 滤镜配方链 -->
+    <string name="action_recipe_add">加入配方</string>
+    <string name="action_recipe_apply">执行配方链</string>
+    <string name="editor_recipe_empty">配方链是空的：调好参数点「应用」看效果，满意就点「加入配方」攒步骤</string>
+    <string name="editor_recipe_added">已加入第 %1$d 步：%2$s</string>
+    <string name="editor_recipe_applied">配方链执行完毕：%1$d 步，共 %2$d ms</string>
+    <string name="editor_recipe_chain">当前链（%1$d 步）：</string>
+
     <!-- 卷积滑窗演示页 -->
     <string name="tab_demo">演示</string>
     <string name="demo_title">卷积滑窗演示</string>

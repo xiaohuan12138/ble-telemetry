@@ -68,6 +68,18 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
         binding.btnCrop169.setOnClickListener { viewModel.crop("16:9") }
         binding.btnOcr.setOnClickListener { viewModel.runOcr() }
         binding.btnSave.setOnClickListener { viewModel.save() }
+        binding.btnRecipeAdd.setOnClickListener {
+            val s = viewModel.state.value
+            viewModel.addToRecipe()
+            val n = viewModel.state.value.recipe.size
+            Snackbar.make(
+                binding.root,
+                getString(R.string.editor_recipe_added, n, FilterCatalog.displayName(s.filterKey)),
+                Snackbar.LENGTH_SHORT
+            ).show()
+        }
+        binding.btnRecipeApply.setOnClickListener { viewModel.applyRecipe() }
+        binding.tvRecipeChain.setOnLongClickListener { viewModel.removeLastRecipeStep(); true }
         binding.btnCompare.setOnClickListener {
             val base = viewModel.state.value.base ?: return@setOnClickListener
             CompareDialog.newInstance(base).show(childFragmentManager, "compare")
@@ -185,6 +197,14 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
                         binding.tvOcr.text = s.ocrText
                     } else {
                         binding.ocrCard.visibility = View.GONE
+                    }
+
+                    // 配方链摘要：空链给引导文案，非空显示 "第1步 → 第2步 → …"
+                    binding.tvRecipeChain.text = if (s.recipe.isEmpty()) {
+                        getString(R.string.editor_recipe_empty)
+                    } else {
+                        getString(R.string.editor_recipe_chain, s.recipe.size) +
+                                com.pixellab.app.image.RecipeChain.summary(s.recipe)
                     }
 
                     s.savedId?.let {

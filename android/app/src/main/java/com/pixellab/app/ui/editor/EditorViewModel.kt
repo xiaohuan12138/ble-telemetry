@@ -7,6 +7,8 @@ import com.pixellab.app.PixelLabApp
 import com.pixellab.app.data.db.PhotoEntity
 import com.pixellab.app.image.FilterPreset
 import com.pixellab.app.image.ProcessEngine
+import com.pixellab.app.image.RecipeChain
+import com.pixellab.app.image.RecipeStep
 import com.pixellab.app.image.Transformer
 import com.pixellab.app.widget.RecentWidgetProvider
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +46,7 @@ data class EditorState(
     val brightness: Int = 0,         // 亮度偏移 -100~100
     val contrast: Int = 0,           // 对比度 0~100（增益 0.5~1.5）
     val costMs: Long = 0,            // 最近一次处理耗时
+    val recipe: List<RecipeStep> = emptyList(), // 配方链：已组合、待执行的滤镜步骤
     val busy: Boolean = false,       // 卷积/识别进行中
     val ocrText: String? = null,     // ML Kit 识别结果
     val savedId: Long? = null,       // 保存成功后的历史记录 id
@@ -149,6 +152,58 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
         _state.value = _state.value.copy(contrast = v)
     }
 
+    // ═══════════════════ 配方链（多滤镜管道） ═══════════════════
+
+    /**
+     * 把当前参数 (filterKey, strength, brightness, contrast) 追加为配方链的一步，
+     * 然后把参数复位到默认——用户接着挑下一个滤镜继续"调一步、加一步"。
+     * lastApplied 置空，保证复位后相同参数也能再次应用（跨步不判重）。
+     */
+    fun addToRecipe() {
+        val s = _state.value
+        val step = RecipeStep(s.filterKey, s.strength, s.brightness, s.contrast)
+        _state.value = s.copy(
+            recipe = s.recipe + step,
+            filterKey = "SHARPEN", strength = 1f, brightness = 0, contrast = 0,
+            customKernel = null
+        )
+        lastApplied = null
+    }
+
+    /** 撤掉最后加入的一步（加错时的兜底，不动已显示的图像） */
+    fun removeLastRecipeStep() {
+        val s = _state.value
+        if (s.recipe.isEmpty()) return
+        _state.value = s.copy(recipe = s.recipe.dropLast(1))
+    }
+
+    /** 清空整条配方链 */
+    fun clearRecipe() {
+        _state.value = _state.value.copy(recipe = emptyList())
+    }
+
+    /**
+     * 执行配方链：从 base 出发按顺序跑完全部步骤（RecipeChain.apply 内部
+     * 逐步调用 ProcessEngine.applyFilter，复用单步同一条管线）。
+     * 压撤销栈——链执行结果同样可以一键回退。
+     */
+    fun applyRecipe() {
+        val s = _state.value
+        val base = s.base ?: return
+        if (s.recipe.isEmpty()) return
+        pushUndo(s)
+        lastApplied = null
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true)
+            val (bmp, cost) = withContext(Dispatchers.Default) {
+                RecipeChain.apply(base, s.recipe)
+            }
+            _state.value = _state.value.copy(
+                current = bmp, costMs = cost, busy = false, canUndo = true
+            )
+        }
+    }
+
     /**
      * 按"base + 完整参数快照"重算结果。
      * Dispatchers.Default：CPU 密集的卷积放到默认并行池（线程数 = CPU 核数），
@@ -221,6 +276,7 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
         _state.value = s.copy(
             base = s.source, current = s.source,
             filterKey = "SHARPEN", strength = 1f, brightness = 0, contrast = 0,
+            recipe = emptyList(),
             ocrText = null, costMs = 0, canUndo = true
         )
     }
@@ -274,12 +330,7 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
                     resultPath = resultPath,
                     thumbPath = thumbPath,
                     filterName = s.filterKey,
-                    opsJson = ProcessEngine.buildOpsJson(
-                        "filter" to s.filterKey,
-                        "strength" to s.strength.toString(),
-                        "brightness" to s.brightness.toString(),
-                        "contrast" to s.contrast.toString()
-                    ),
+                    opsJson = buildOpsJsonWithRecipe(s),
                     ocrText = s.ocrText,
                     width = bmp.width,
                     height = bmp.height,
@@ -295,6 +346,24 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
     /** 保存提示展示后清掉标记，避免旋转屏幕重复弹 */
     fun clearSaved() {
         _state.value = _state.value.copy(savedId = null)
+    }
+
+    /**
+     * 操作序列 JSON：单步参数 + 配方链步骤一起落库。
+     * 链步骤扁平化成 stepN 项（"CANNY,1.0,0,0"），不往 v 里嵌 JSON——
+     * buildOpsJson 不做转义，值必须保持"枚举名和数字"的既有契约。
+     */
+    private fun buildOpsJsonWithRecipe(s: EditorState): String {
+        val ops = mutableListOf(
+            "filter" to s.filterKey,
+            "strength" to s.strength.toString(),
+            "brightness" to s.brightness.toString(),
+            "contrast" to s.contrast.toString()
+        )
+        s.recipe.forEachIndexed { i, st ->
+            ops += "step${i + 1}" to "${st.filterKey},${st.strength},${st.brightness},${st.contrast}"
+        }
+        return ProcessEngine.buildOpsJson(*ops.toTypedArray())
     }
 
     /** 手工依赖注入的工厂：ViewModelProvider 通过它拿带参构造的 ViewModel */
