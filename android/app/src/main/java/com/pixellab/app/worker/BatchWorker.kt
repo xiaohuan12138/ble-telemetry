@@ -46,7 +46,7 @@ class BatchWorker(appContext: Context, params: WorkerParameters) :
                     val (filtered, cost) = ProcessEngine.applyFilter(bmp, filter)
                     val resultPath = ProcessEngine.saveBitmap(applicationContext, filtered, "result")
                     val thumbPath = ProcessEngine.saveBitmap(
-                        applicationContext, Transformer.makeThumbnail(filtered), "thumb", jpeg = true
+                        applicationContext, Transformer.makeThumbnail(filtered), "thumb", "jpg"
                     )
                     app.db.photoDao().insert(
                         PhotoEntity(

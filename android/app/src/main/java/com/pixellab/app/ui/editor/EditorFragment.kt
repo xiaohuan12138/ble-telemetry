@@ -67,7 +67,8 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
         binding.btnCrop43.setOnClickListener { viewModel.crop("4:3") }
         binding.btnCrop169.setOnClickListener { viewModel.crop("16:9") }
         binding.btnOcr.setOnClickListener { viewModel.runOcr() }
-        binding.btnSave.setOnClickListener { viewModel.save() }
+        // 保存前先选导出格式：PNG 无损 / JPEG 兼容 / WebP 最小体积
+        binding.btnSave.setOnClickListener { showExportFormatDialog() }
         binding.btnRecipeAdd.setOnClickListener {
             val s = viewModel.state.value
             viewModel.addToRecipe()
@@ -216,6 +217,21 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
                 }
             }
         }
+    }
+
+    /** 导出格式三选一：选定后走 save(format)，结果图按所选格式编码落盘 */
+    private fun showExportFormatDialog() {
+        val choices = arrayOf(
+            getString(R.string.export_format_png) to "png",
+            getString(R.string.export_format_jpg) to "jpg",
+            getString(R.string.export_format_webp) to "webp"
+        )
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.export_format_title)
+            .setItems(choices.map { it.first }.toTypedArray()) { _, which ->
+                viewModel.save(choices[which].second)
+            }
+            .show()
     }
 
     /** 自定义核对话框回调：拿到 9 个权重直接进管线重算 */

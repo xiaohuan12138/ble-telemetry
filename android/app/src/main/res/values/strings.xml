@@ -74,6 +74,12 @@
     <string name="editor_recipe_applied">配方链执行完毕：%1$d 步，共 %2$d ms</string>
     <string name="editor_recipe_chain">当前链（%1$d 步）：</string>
 
+    <!-- 导出格式选择 -->
+    <string name="export_format_title">选择导出格式</string>
+    <string name="export_format_png">PNG（无损，文件大）</string>
+    <string name="export_format_jpg">JPEG（有损，兼容性最好）</string>
+    <string name="export_format_webp">WebP（有损，体积最小）</string>
+
     <!-- 卷积滑窗演示页 -->
     <string name="tab_demo">演示</string>
     <string name="demo_title">卷积滑窗演示</string>

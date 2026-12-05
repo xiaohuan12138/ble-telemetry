@@ -242,14 +242,27 @@ object ProcessEngine {
 
     /**
      * 保存 Bitmap 到私有目录，返回绝对路径。
-     * PNG 无损但文件大；缩略图用 JPEG（体积小几十倍，列表加载快）。
+     *
+     * 格式选择（导出格式由用户挑，缩略图固定 JPEG）：
+     *   - PNG    无损，文件大，适合存"原始结果"；
+     *   - JPEG   有损 85，体积小几十倍，兼容性最好；
+     *   - WebP   有损 85，同等画质比 JPEG 再小 25~35%（Google 数据），
+     *            Android 4.2.1+ 全系统级支持，作为现代格式默认推荐。
+     * Android 10 以下没有 WEBP_LOSSY 枚举，降级用旧 WEBP 格式（同为有损）。
      */
-    fun saveBitmap(context: Context, bitmap: Bitmap, prefix: String, jpeg: Boolean = false): String {
-        val dir = imageDir(context)
-        val file = File(dir, "$prefix-${System.currentTimeMillis()}.${if (jpeg) "jpg" else "png"}")
-        file.outputStream().use { out ->
-            bitmap.compress(if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, if (jpeg) 85 else 100, out)
+    fun saveBitmap(context: Context, bitmap: Bitmap, prefix: String, format: String = "png"): String {
+        val (fmt, quality, ext) = when (format) {
+            "jpg" -> Triple(Bitmap.CompressFormat.JPEG, 85, "jpg")
+            "webp" -> Triple(
+                if (android.os.Build.VERSION.SDK_INT >= 30)
+                    Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP,
+                85, "webp"
+            )
+            else -> Triple(Bitmap.CompressFormat.PNG, 100, "png")
         }
+        val dir = imageDir(context)
+        val file = File(dir, "$prefix-${System.currentTimeMillis()}.$ext")
+        file.outputStream().use { out -> bitmap.compress(fmt, quality, out) }
         return file.absolutePath
     }
 

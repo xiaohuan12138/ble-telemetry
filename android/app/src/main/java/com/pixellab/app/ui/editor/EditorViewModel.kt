@@ -306,10 +306,12 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
 
     /**
      * 保存：结果图 + 缩略图落盘 → 写 Room → 通知 P1 小组件刷新。
+     * @param format 结果图导出格式 "png"/"jpg"/"webp"（保存前由格式对话框选定）；
+     *               源图与缩略图固定 PNG/JPEG——源图要无损基准，缩略图只要小。
      * photoId >= 0 表示"在已有记录上继续编辑"，这里统一新增一条记录
      * （处理链的每一步都可追溯，也符合"历史记录"语义）。
      */
-    fun save() {
+    fun save(format: String = "png") {
         val s = _state.value
         val bmp = s.current ?: return
         viewModelScope.launch {
@@ -318,11 +320,11 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
                 ProcessEngine.saveBitmap(app, s.source!!, "src")
             }
             val resultPath = withContext(Dispatchers.IO) {
-                ProcessEngine.saveBitmap(app, bmp, "result")
+                ProcessEngine.saveBitmap(app, bmp, "result", format)
             }
             val thumbPath = withContext(Dispatchers.IO) {
                 val thumb = Transformer.makeThumbnail(bmp)
-                ProcessEngine.saveBitmap(app, thumb, "thumb", jpeg = true)
+                ProcessEngine.saveBitmap(app, thumb, "thumb", "jpg")
             }
             val id = app.db.photoDao().insert(
                 PhotoEntity(
