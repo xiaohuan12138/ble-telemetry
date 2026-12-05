@@ -106,18 +106,10 @@ class Convolver {
         return sum.toInt().coerceIn(0, 255)
     }
 
-    /**
-     * 高斯模糊（可变半径）。
-     *
-     * 标准二维高斯核是**可分离**的：G(x,y) = G(x)·G(y)，二维卷积可以拆成
-     * 先水平一维、再垂直一维，计算量从 O(N·k²) 降到 O(N·2k)。
-     * 半径 r 的模糊用 2r+1 个抽头，大半径时分离优化省一个数量级的计算。
-     * 这就是《数字信号处理》里 FIR 滤波的"级联分解"思想在二维的翻版。
-     */
-    fun gaussianBlur(pixels: IntArray, width: Int, height: Int, radius: Int): IntArray {
+    /** 一维高斯系数（归一化，总权重为 1）：可分离两趟共用同一组抽头 */
+    fun gaussianKernel(radius: Int): FloatArray {
         require(radius in 1..10) { "模糊半径限定 1~10，实际 $radius" }
-        // 一维高斯系数：中心权重最大、两侧按 exp(-x²/2σ²) 衰减，σ = radius/2
-        // 归一化保证总权重为 1，否则整张图会整体变亮或变暗
+        // 中心权重最大、两侧按 exp(-x²/2σ²) 衰减，σ = radius/2
         val sigma = radius / 2.0f
         val taps = 2 * radius + 1
         val k = FloatArray(taps)
@@ -128,19 +120,32 @@ class Convolver {
             norm += k[i]
         }
         for (i in 0 until taps) k[i] /= norm
+        return k
+    }
 
+    /**
+     * 高斯模糊（可变半径，串行全图版）。
+     *
+     * 标准二维高斯核是**可分离**的：G(x,y) = G(x)·G(y)，二维卷积可以拆成
+     * 先水平一维、再垂直一维，计算量从 O(N·k²) 降到 O(N·2k)。
+     * 两趟都提供 range 版本（[horizontalPassRange]/[verticalPassRangeX]），
+     * [ProcessEngine] 据此把两趟各自分块并行，语义与串行逐元素一致。
+     */
+    fun gaussianBlur(pixels: IntArray, width: Int, height: Int, radius: Int): IntArray {
+        val k = gaussianKernel(radius)
         val tmp = IntArray(pixels.size)   // 水平方向的结果先放这里
         val out = IntArray(pixels.size)
-
-        // Pass 1：水平方向一维卷积
-        horizontalPass(pixels, tmp, width, height, k, radius)
-        // Pass 2：把 Pass 1 的输出再做垂直方向一维卷积
-        verticalPass(tmp, out, width, height, k, radius)
+        horizontalPassRange(pixels, tmp, width, height, k, radius, 0, height)
+        verticalPassRangeX(tmp, out, width, height, k, radius, 0, width)
         return out
     }
 
-    private fun horizontalPass(src: IntArray, dst: IntArray, width: Int, height: Int, k: FloatArray, r: Int) {
-        for (y in 0 until height) {
+    /** 水平趟（行范围版）：每行输出只依赖输入数组 → 按行分块并行 */
+    fun horizontalPassRange(
+        src: IntArray, dst: IntArray, width: Int, height: Int,
+        k: FloatArray, r: Int, y0: Int, y1: Int
+    ) {
+        for (y in y0 until y1) {
             val row = y * width
             for (x in 0 until width) {
                 var sr = 0f; var sg = 0f; var sb = 0f
@@ -160,9 +165,13 @@ class Convolver {
         }
     }
 
-    private fun verticalPass(src: IntArray, dst: IntArray, width: Int, height: Int, k: FloatArray, r: Int) {
-        for (y in 0 until height) {
-            for (x in 0 until width) {
+    /** 垂直趟（列范围版）：每列输出只依赖输入数组 → 按列分块并行 */
+    fun verticalPassRangeX(
+        src: IntArray, dst: IntArray, width: Int, height: Int,
+        k: FloatArray, r: Int, x0: Int, x1: Int
+    ) {
+        for (x in x0 until x1) {
+            for (y in 0 until height) {
                 var sr = 0f; var sg = 0f; var sb = 0f
                 for (i in -r..r) {
                     val yy = (y + i).coerceIn(0, height - 1)
@@ -367,21 +376,32 @@ class Convolver {
      * a=1、b=0 时是恒等映射，直接原样返回。
      */
     fun adjust(pixels: IntArray, brightness: Int, contrast: Int): IntArray {
-        if (brightness == 0 && contrast == 0) return pixels   // 恒等：零成本直通
+        val lut = adjustLut(brightness, contrast) ?: return pixels   // 恒等：零成本直通
+        val out = IntArray(pixels.size)
+        for (i in pixels.indices) out[i] = lutPixel(lut, pixels[i])
+        return out
+    }
+
+    /**
+     * 亮度/对比度 LUT：恒等映射返回 null，调用方据此跳过逐像素查表。
+     * 与 [adjust] 共用同一张表——[ProcessEngine] 管线把"强度混合 + 点操作"
+     * 合并成一次遍历时，直接对混合结果逐像素查这张表。
+     */
+    fun adjustLut(brightness: Int, contrast: Int): IntArray? {
+        if (brightness == 0 && contrast == 0) return null
         // 对比度滑块 0~100 → 增益 0.5~1.5（50 即 ±50%）；亮度滑块 -100~100 直接做偏移
         val a = 1f + contrast / 100f
         val b = brightness
-        val lut = IntArray(256) { i ->
+        return IntArray(256) { i ->
             (a * (i - 128) + 128 + b).toInt().coerceIn(0, 255)   // 围绕中灰 128 缩放，避免整体漂移
         }
-        val out = IntArray(pixels.size)
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            val r = lut[p shr 16 and 0xFF]
-            val g = lut[p shr 8 and 0xFF]
-            val b2 = lut[p and 0xFF]
-            out[i] = (p and 0xFF000000.toInt()) or (r shl 16) or (g shl 8) or b2
-        }
-        return out
+    }
+
+    /** 单像素查 LUT（alpha 保留原值） */
+    fun lutPixel(lut: IntArray, p: Int): Int {
+        val r = lut[p shr 16 and 0xFF]
+        val g = lut[p shr 8 and 0xFF]
+        val b = lut[p and 0xFF]
+        return (p and 0xFF000000.toInt()) or (r shl 16) or (g shl 8) or b
     }
 }

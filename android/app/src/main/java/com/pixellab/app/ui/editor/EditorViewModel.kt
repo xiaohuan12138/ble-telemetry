@@ -370,8 +370,12 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
 
     /** 手工依赖注入的工厂：ViewModelProvider 通过它拿带参构造的 ViewModel */
     companion object {
-        /** 撤销深度上限，防 Bitmap 引用堆积占内存 */
-        private const val MAX_UNDO = 10
+        /**
+         * 撤销深度上限：栈里存的是 Bitmap 引用（不拷像素，压栈零开销），
+         * 但引用本身让旧 Bitmap 无法被 GC 回收——10 步 + source/base/current
+         * 最坏十几个 5MB 级 Bitmap，低端机接近内存上限；5 步在体验与水位间取平衡。
+         */
+        private const val MAX_UNDO = 5
 
         fun Factory(app: PixelLabApp) = object : androidx.lifecycle.ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")

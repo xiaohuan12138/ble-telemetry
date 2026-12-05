@@ -54,25 +54,31 @@ object ProcessEngine {
     }
 
     /**
-     * 多线程分块（行切分并行）：把整图按行均分成 N 段交给 N 个工作线程。
-     * 用裸线程 + CountDownLatch 而不是协程：本函数会被 ViewModel 的
-     * Dispatchers.Default 协程调用，runBlocking 再起 Default 协程有线程饥饿风险；
-     * 裸线程在任何调用线程上都安全。
-     * 适用前提：worker 只写自己负责的行（apply3x3/median/bilateral 都满足），
-     * 分块不改变任何计算顺序，结果与串行版本逐像素一致——"不改算法语义的纯工程优化"。
+     * 常驻并行池：滤镜每次调用不再新建/销毁线程（原实现每次最多建 8 个裸线程）。
+     * 线程数 = CPU 核数（2~8），仍刻意不走协程：worker 会被 Default 协程上下文调用，
+     * 协程嵌套有线程饥饿风险，池化线程在任何调用线程上都安全。
+     * 工厂线程 NORM_PRIORITY-1：不抢 UI 线程的调度优先级。
      */
-    private fun parallelRows(height: Int, worker: (y0: Int, y1: Int) -> Unit) {
+    private val pool = java.util.concurrent.Executors.newFixedThreadPool(
+        Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
+    ) { runnable -> Thread(runnable).apply { priority = Thread.NORM_PRIORITY - 1 } }
+
+    /**
+     * 分块并行：把 [0, total) 均分成 N 段交给常驻线程池。
+     * 适用前提：worker 只写自己负责的区间（行独立的滤波按行数调、
+     * 列独立的（如高斯垂直趟）按列数调），分块不改变任何计算顺序，
+     * 结果与串行版本逐元素一致——"不改算法语义的纯工程优化"。
+     * total < 128 时调度开销反而占大头，直接串行。
+     */
+    fun parallelSplit(total: Int, worker: (start: Int, end: Int) -> Unit) {
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
-        if (height < 128) { worker(0, height); return }   // 小图并行调度开销反而占大头，直接串行
-        val chunk = (height + threads - 1) / threads
-        val ranges = (0 until height step chunk).map { y0 -> y0 to min(y0 + chunk, height) }
+        if (total < 128) { worker(0, total); return }
+        val chunk = (total + threads - 1) / threads
+        val ranges = (0 until total step chunk).map { s -> s to min(s + chunk, total) }
         val latch = CountDownLatch(ranges.size)
-        for ((y0, y1) in ranges) {
-            Thread {
-                try { worker(y0, y1) } finally { latch.countDown() }
-            }.apply {
-                priority = Thread.NORM_PRIORITY - 1   // 不抢 UI 线程的调度优先级
-                start()
+        for ((s, e) in ranges) {
+            pool.execute {
+                try { worker(s, e) } finally { latch.countDown() }
             }
         }
         latch.await()
@@ -112,14 +118,14 @@ object ProcessEngine {
         if (k > 0) {
             out = when (filterKey) {
                 // —— 经典实现（Convolver）——
-                "GAUSSIAN" -> convolver.gaussianBlur(pixels, w, h, radius = 2)
+                "GAUSSIAN" -> parallelGaussian(pixels, w, h)
                 "GRAYSCALE" -> convolver.grayscale(pixels)
                 "EQUALIZE" -> convolver.equalize(pixels)
                 "OTSU" -> convolver.otsuBinarize(pixels)
                 "MEDIAN" -> {
                     val dst = IntArray(pixels.size)
-                    // 中值滤波逐行独立 → 多线程分块
-                    parallelRows(h) { y0, y1 ->
+                    // 中值滤波逐行独立 → 分块并行
+                    parallelSplit(h) { y0, y1 ->
                         convolver.medianFilterRange(pixels, dst, w, h, y0, y1)
                     }
                     dst
@@ -129,8 +135,8 @@ object ProcessEngine {
                 "BILATERAL" -> {
                     val dst = IntArray(pixels.size)
                     // 双边滤波是全部滤镜里最贵的一个（每像素 25 次值域权重计算），
-                    // 多线程分块收益最大
-                    parallelRows(h) { y0, y1 ->
+                    // 分块并行收益最大
+                    parallelSplit(h) { y0, y1 ->
                         advanced.bilateralRange(pixels, dst, w, h, y0, y1)
                     }
                     dst
@@ -138,7 +144,15 @@ object ProcessEngine {
                 "CLAHE" -> advanced.clahe(pixels, w, h)
                 "OTSU_OPEN" -> advanced.morphOpen(convolver.otsuBinarize(pixels), w, h)
                 "OTSU_CLOSE" -> advanced.morphClose(convolver.otsuBinarize(pixels), w, h)
-                "USM" -> advanced.usm(pixels, w, h)
+                "USM" -> {
+                    // 模糊底图两趟分块并行；混合循环逐像素独立，同样并行
+                    val blurred = parallelGaussian(pixels, w, h)
+                    val dst = IntArray(pixels.size)
+                    parallelSplit(h) { y0, y1 ->
+                        advanced.usmRange(pixels, blurred, dst, w, h, y0, y1)
+                    }
+                    dst
+                }
                 "HUE_ROT" -> advanced.adjustHue(pixels, 45)
                 "SAT_BOOST" -> advanced.adjustSaturation(pixels, 1.5f)
                 "CHROMA_SHIFT" -> advanced.shiftChroma(pixels, dCb = 25, dCr = -18)
@@ -160,33 +174,57 @@ object ProcessEngine {
                 "CUSTOM" -> {
                     val kernel = customKernel ?: FilterPreset.SHARPEN.kernel
                     val dst = IntArray(pixels.size)
-                    parallelRows(h) { y0, y1 ->
+                    parallelSplit(h) { y0, y1 ->
                         convolver.apply3x3Range(pixels, dst, w, h, y0, y1, kernel)
                     }
                     dst
                 }
-                // —— 经典卷积预设：也走多线程分块（与串行语义完全一致）——
+                // —— 经典卷积预设：也走分块并行（与串行语义完全一致）——
                 else -> {
                     val dst = IntArray(pixels.size)
                     val kernel = FilterPreset.fromName(filterKey).kernel
-                    parallelRows(h) { y0, y1 ->
+                    parallelSplit(h) { y0, y1 ->
                         convolver.apply3x3Range(pixels, dst, w, h, y0, y1, kernel)
                     }
                     dst
                 }
             }
-            // 强度混合：k=255（100%）等价原滤镜，无需再混合
-            if (k < 255) {
-                out = IntArray(out.size) { i -> mixPixel(pixels[i], out[i], k) }
-            }
         }
 
-        // 亮度/对比度点操作（内部恒等映射时零成本直通）
-        out = convolver.adjust(out, brightness, contrast)
+        // 强度混合 + 亮度/对比度点操作：两者都是逐像素点操作，合并成一次遍历——
+        // 原实现先混合一趟、再 adjust 一趟，多一次全图扫描 + 一次全尺寸数组分配。
+        // 双恒等（强度 100% 且亮度/对比度未动）时直通零成本
+        val lut = convolver.adjustLut(brightness, contrast)
+        val needMix = k < 255
+        out = when {
+            lut == null && !needMix -> out   // 双恒等：直通
+            lut == null -> IntArray(out.size) { i -> mixPixel(pixels[i], out[i], k) }
+            else -> {
+                val l = lut
+                IntArray(out.size) { i ->
+                    val src = if (needMix) mixPixel(pixels[i], out[i], k) else out[i]
+                    convolver.lutPixel(l, src)
+                }
+            }
+        }
 
         val result = Bitmap.createBitmap(out.size / h, h, Bitmap.Config.ARGB_8888)
         result.setPixels(out, 0, result.width, 0, 0, result.width, h)
         return result to (SystemClock.elapsedRealtime() - start)
+    }
+
+    /** 并行两趟可分离高斯：水平趟按行切、垂直趟按列切（GAUSSIAN 滤镜与 USM 底图共用） */
+    private fun parallelGaussian(pixels: IntArray, w: Int, h: Int, radius: Int = 2): IntArray {
+        val k = convolver.gaussianKernel(radius)
+        val tmp = IntArray(pixels.size)
+        val out = IntArray(pixels.size)
+        parallelSplit(h) { y0, y1 ->
+            convolver.horizontalPassRange(pixels, tmp, w, h, k, radius, y0, y1)
+        }
+        parallelSplit(w) { x0, x1 ->
+            convolver.verticalPassRangeX(tmp, out, w, h, k, radius, x0, x1)
+        }
+        return out
     }
 
     /**

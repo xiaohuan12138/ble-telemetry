@@ -52,40 +52,50 @@ class AdvancedFilters(private val convolver: Convolver) {
         // 完全零三角函数——atan2 是浮点超越函数，百万像素就是百万次调用
         val mag = FloatArray(n)
         val sector = ByteArray(n)   // 0=水平 1=45° 2=垂直 3=135°
-        for (y in 1 until height - 1) {
-            for (x in 1 until width - 1) {
-                val i = y * width + x
-                // 3×3 邻域（已保证在界内）
-                val tl = smooth[i - width - 1]; val tc = smooth[i - width]; val tr = smooth[i - width + 1]
-                val ml = smooth[i - 1];         val mr = smooth[i + 1]
-                val bl = smooth[i + width - 1]; val bc = smooth[i + width]; val br = smooth[i + width + 1]
-                val gx = -tl - 2f * ml - bl + tr + 2f * mr + br
-                val gy = -tl - 2f * tc - tr + bl + 2f * bc + br
-                mag[i] = sqrt(gx * gx + gy * gy)
-                val ax = abs(gx)
-                val ay = abs(gy)
-                sector[i] = when {
-                    ax > ay * 2.4142f -> 0        // 梯度近水平 → 沿水平方向比邻居
-                    ay > ax * 2.4142f -> 2        // 梯度近垂直 → 沿垂直方向比邻居
-                    gx * gy > 0 -> 1              // 45° 扇区（gx/gy 同号）
-                    else -> 3                     // 135° 扇区（gx/gy 异号）
+        // Sobel 按行分块并行：mag/sector 只写自己负责的行，读全局 smooth
+        ProcessEngine.parallelSplit(height) { ys0, ys1 ->
+            val y0 = max(1, ys0)
+            val y1 = min(height - 1, ys1)
+            for (y in y0 until y1) {
+                for (x in 1 until width - 1) {
+                    val i = y * width + x
+                    // 3×3 邻域（已保证在界内）
+                    val tl = smooth[i - width - 1]; val tc = smooth[i - width]; val tr = smooth[i - width + 1]
+                    val ml = smooth[i - 1];         val mr = smooth[i + 1]
+                    val bl = smooth[i + width - 1]; val bc = smooth[i + width]; val br = smooth[i + width + 1]
+                    val gx = -tl - 2f * ml - bl + tr + 2f * mr + br
+                    val gy = -tl - 2f * tc - tr + bl + 2f * bc + br
+                    mag[i] = sqrt(gx * gx + gy * gy)
+                    val ax = abs(gx)
+                    val ay = abs(gy)
+                    sector[i] = when {
+                        ax > ay * 2.4142f -> 0        // 梯度近水平 → 沿水平方向比邻居
+                        ay > ax * 2.4142f -> 2        // 梯度近垂直 → 沿垂直方向比邻居
+                        gx * gy > 0 -> 1              // 45° 扇区（gx/gy 同号）
+                        else -> 3                     // 135° 扇区（gx/gy 异号）
+                    }
                 }
             }
         }
 
         // ③ 非极大值抑制（NMS）：沿梯度方向只保留局部最大，把"粗边"细化成单像素
         val nms = FloatArray(n)
-        for (y in 1 until height - 1) {
-            for (x in 1 until width - 1) {
-                val i = y * width + x
-                // 梯度方向量化扇区对应的两比较邻居（与 atan2 版逐角度完全等价）
-                val (a, b) = when (sector[i]) {
-                    0.toByte() -> i - 1 to i + 1                    // 水平
-                    1.toByte() -> i - width + 1 to i + width - 1   // 45°（右下↔左上）
-                    2.toByte() -> i - width to i + width           // 垂直
-                    else -> i - width - 1 to i + width + 1          // 135°
+        // NMS 同样按行分块并行：读 mag 的 y±1 行（只读），写各自行区间
+        ProcessEngine.parallelSplit(height) { ys0, ys1 ->
+            val y0 = max(1, ys0)
+            val y1 = min(height - 1, ys1)
+            for (y in y0 until y1) {
+                for (x in 1 until width - 1) {
+                    val i = y * width + x
+                    // 梯度方向量化扇区对应的两比较邻居（与 atan2 版逐角度完全等价）
+                    val (a, b) = when (sector[i]) {
+                        0.toByte() -> i - 1 to i + 1                    // 水平
+                        1.toByte() -> i - width + 1 to i + width - 1   // 45°（右下↔左上）
+                        2.toByte() -> i - width to i + width           // 垂直
+                        else -> i - width - 1 to i + width + 1          // 135°
+                    }
+                    nms[i] = if (mag[i] >= mag[a] && mag[i] >= mag[b]) mag[i] else 0f
                 }
-                nms[i] = if (mag[i] >= mag[a] && mag[i] >= mag[b]) mag[i] else 0f
             }
         }
 
@@ -125,7 +135,7 @@ class AdvancedFilters(private val convolver: Convolver) {
         return out
     }
 
-    /** 灰度域高斯模糊（FloatArray 版，供 Canny 第一步用）：可分离两趟，σ 直接给定 */
+    /** 灰度域高斯模糊（FloatArray 版，供 Canny 第一步用）：可分离两趟，σ 直接给定；两趟均分块并行 */
     private fun gaussianGray(src: FloatArray, width: Int, height: Int, sigma: Float): FloatArray {
         val r = 2
         val taps = 2 * r + 1
@@ -139,21 +149,25 @@ class AdvancedFilters(private val convolver: Convolver) {
         for (i in 0 until taps) k[i] /= norm
         val tmp = FloatArray(src.size)
         val out = FloatArray(src.size)
-        // 水平
-        for (y in 0 until height) {
-            val row = y * width
-            for (x in 0 until width) {
-                var s = 0f
-                for (i in -r..r) s += k[i + r] * src[row + (x + i).coerceIn(0, width - 1)]
-                tmp[row + x] = s
+        // 水平：行独立 → 按行切
+        ProcessEngine.parallelSplit(height) { y0, y1 ->
+            for (y in y0 until y1) {
+                val row = y * width
+                for (x in 0 until width) {
+                    var s = 0f
+                    for (i in -r..r) s += k[i + r] * src[row + (x + i).coerceIn(0, width - 1)]
+                    tmp[row + x] = s
+                }
             }
         }
-        // 垂直
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                var s = 0f
-                for (i in -r..r) s += k[i + r] * tmp[(y + i).coerceIn(0, height - 1) * width + x]
-                out[y * width + x] = s
+        // 垂直：列独立 → 按列切
+        ProcessEngine.parallelSplit(width) { x0, x1 ->
+            for (x in x0 until x1) {
+                for (y in 0 until height) {
+                    var s = 0f
+                    for (i in -r..r) s += k[i + r] * tmp[(y + i).coerceIn(0, height - 1) * width + x]
+                    out[y * width + x] = s
+                }
             }
         }
         return out
@@ -251,62 +265,70 @@ class AdvancedFilters(private val convolver: Convolver) {
         // 裁剪上限 = clipLimit × 平均每级像素数；最低保底 1，避免极小 tile 全被削
         val clipCount = max(1f, clipLimit * tileArea / 256f).toInt()
 
-        for (ty in 0 until tiles) for (tx in 0 until tiles) {
-            val hist = IntArray(256)
-            val x0 = tx * tw; val y0 = ty * th
-            val x1 = min(width, x0 + tw); val y1 = min(height, y0 + th)
-            var cnt = 0
-            for (y in y0 until y1) {
-                val row = y * width
-                for (x in x0 until x1) hist[gray[row + x]]++
-                cnt += x1 - x0
-            }
-            // 直方图裁剪：超出限幅的部分均匀摊回所有灰度级
-            var excess = 0
-            for (i in 0..255) if (hist[i] > clipCount) { excess += hist[i] - clipCount; hist[i] = clipCount }
-            val bonus = excess / 256
-            for (i in 0..255) hist[i] += bonus
-            // CDF → LUT（同全局均衡化的映射公式，只是作用域是 tile）
-            var cdf = 0; var cdfMin = -1
-            for (i in 0..255) {
-                if (hist[i] == 0) continue
-                cdf += hist[i]
-                if (cdfMin < 0) cdfMin = cdf
-                val denom = cnt - cdfMin
-                luts[ty * tiles + tx][i] = if (denom <= 0) i
-                else ((cdf - cdfMin) * 255f / denom).roundToInt().coerceIn(0, 255)
+        // 每 tile 一张 LUT，tile 之间互相独立 → 按 ty 行分块并行（写各自 luts 槽位）
+        ProcessEngine.parallelSplit(tiles) { ty0, ty1 ->
+            for (ty in ty0 until ty1) {
+                for (tx in 0 until tiles) {
+                    val hist = IntArray(256)
+                    val x0 = tx * tw; val y0 = ty * th
+                    val x1 = min(width, x0 + tw); val y1 = min(height, y0 + th)
+                    var cnt = 0
+                    for (y in y0 until y1) {
+                        val row = y * width
+                        for (x in x0 until x1) hist[gray[row + x]]++
+                        cnt += x1 - x0
+                    }
+                    // 直方图裁剪：超出限幅的部分均匀摊回所有灰度级
+                    var excess = 0
+                    for (i in 0..255) if (hist[i] > clipCount) { excess += hist[i] - clipCount; hist[i] = clipCount }
+                    val bonus = excess / 256
+                    for (i in 0..255) hist[i] += bonus
+                    // CDF → LUT（同全局均衡化的映射公式，只是作用域是 tile）
+                    var cdf = 0; var cdfMin = -1
+                    for (i in 0..255) {
+                        if (hist[i] == 0) continue
+                        cdf += hist[i]
+                        if (cdfMin < 0) cdfMin = cdf
+                        val denom = cnt - cdfMin
+                        luts[ty * tiles + tx][i] = if (denom <= 0) i
+                        else ((cdf - cdfMin) * 255f / denom).roundToInt().coerceIn(0, 255)
+                    }
+                }
             }
         }
 
         // 逐像素：四个最近 tile 中心的双线性插值，块过渡平滑
+        // 逐行独立（读 gray + 全部 luts，只写自己的行）→ 按行分块并行
         val out = IntArray(n)
-        for (y in 0 until height) {
-            for (x in 0 until width) {
-                // 像素在 tile 坐标系里的"浮点 tile 位置"，-0.5 让插值以 tile 中心对称
-                val fx = x.toFloat() / tw - 0.5f
-                val fy = y.toFloat() / th - 0.5f
-                val tx0 = fx.toInt(); val ty0 = fy.toInt()
-                val dxf = fx - tx0; val dyf = fy - ty0
-                val x0 = tx0.coerceIn(0, tiles - 1); val x1 = (tx0 + 1).coerceIn(0, tiles - 1)
-                val y0 = ty0.coerceIn(0, tiles - 1); val y1 = (ty0 + 1).coerceIn(0, tiles - 1)
-                val wx = if (tx0 == x0) 1f else dxf          // 贴边时权重退化为 1
-                val wy = if (ty0 == y0) 1f else dyf
-                val gy = gray[y * width + x]
-                // 双线性混合四张表的同级输出
-                val v00 = luts[y0 * tiles + x0][gy].toFloat()
-                val v10 = luts[y0 * tiles + x1][gy].toFloat()
-                val v01 = luts[y1 * tiles + x0][gy].toFloat()
-                val v11 = luts[y1 * tiles + x1][gy].toFloat()
-                val yNew = (v00 * (1 - wx) * (1 - wy) + v10 * wx * (1 - wy) +
-                        v01 * (1 - wx) * wy + v11 * wx * wy).roundToInt().coerceIn(0, 255)
-                // RGB 按 yNew/y 同比例缩放保色相（与 equalize 同一套保色策略）
-                val p = pixels[y * width + x]
-                val r = p shr 16 and 0xFF; val g = p shr 8 and 0xFF; val b = p and 0xFF
-                val ratio = if (gy == 0) 256 else (yNew * 256) / gy
-                out[y * width + x] = (p and 0xFF000000.toInt()) or
-                        (((r * ratio) shr 8).coerceIn(0, 255) shl 16) or
-                        (((g * ratio) shr 8).coerceIn(0, 255) shl 8) or
-                        (((b * ratio) shr 8).coerceIn(0, 255))
+        ProcessEngine.parallelSplit(height) { ys0, ys1 ->
+            for (y in ys0 until ys1) {
+                for (x in 0 until width) {
+                    // 像素在 tile 坐标系里的"浮点 tile 位置"，-0.5 让插值以 tile 中心对称
+                    val fx = x.toFloat() / tw - 0.5f
+                    val fy = y.toFloat() / th - 0.5f
+                    val tx0 = fx.toInt(); val ty0 = fy.toInt()
+                    val dxf = fx - tx0; val dyf = fy - ty0
+                    val x0 = tx0.coerceIn(0, tiles - 1); val x1 = (tx0 + 1).coerceIn(0, tiles - 1)
+                    val y0 = ty0.coerceIn(0, tiles - 1); val y1 = (ty0 + 1).coerceIn(0, tiles - 1)
+                    val wx = if (tx0 == x0) 1f else dxf          // 贴边时权重退化为 1
+                    val wy = if (ty0 == y0) 1f else dyf
+                    val gy = gray[y * width + x]
+                    // 双线性混合四张表的同级输出
+                    val v00 = luts[y0 * tiles + x0][gy].toFloat()
+                    val v10 = luts[y0 * tiles + x1][gy].toFloat()
+                    val v01 = luts[y1 * tiles + x0][gy].toFloat()
+                    val v11 = luts[y1 * tiles + x1][gy].toFloat()
+                    val yNew = (v00 * (1 - wx) * (1 - wy) + v10 * wx * (1 - wy) +
+                            v01 * (1 - wx) * wy + v11 * wx * wy).roundToInt().coerceIn(0, 255)
+                    // RGB 按 yNew/y 同比例缩放保色相（与 equalize 同一套保色策略）
+                    val p = pixels[y * width + x]
+                    val r = p shr 16 and 0xFF; val g = p shr 8 and 0xFF; val b = p and 0xFF
+                    val ratio = if (gy == 0) 256 else (yNew * 256) / gy
+                    out[y * width + x] = (p and 0xFF000000.toInt()) or
+                            (((r * ratio) shr 8).coerceIn(0, 255) shl 16) or
+                            (((g * ratio) shr 8).coerceIn(0, 255) shl 8) or
+                            (((b * ratio) shr 8).coerceIn(0, 255))
+                }
             }
         }
         return out
@@ -395,15 +417,30 @@ class AdvancedFilters(private val convolver: Convolver) {
     fun usm(pixels: IntArray, width: Int, height: Int, amount: Float = 0.8f, blurRadius: Int = 2): IntArray {
         val blurred = convolver.gaussianBlur(pixels, width, height, blurRadius)
         val out = IntArray(pixels.size)
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            val bp = blurred[i]
-            val r = channelUsm(p shr 16 and 0xFF, bp shr 16 and 0xFF, amount)
-            val g = channelUsm(p shr 8 and 0xFF, bp shr 8 and 0xFF, amount)
-            val b = channelUsm(p and 0xFF, bp and 0xFF, amount)
-            out[i] = (p and 0xFF000000.toInt()) or (r shl 16) or (g shl 8) or b
-        }
+        usmRange(pixels, blurred, out, width, height, 0, height, amount)
         return out
+    }
+
+    /**
+     * USM（行范围版）：blurred 由调用方先算好，混合循环逐像素独立
+     * → 按行分块并行，写区间互不重叠，语义与串行一致。
+     * 管线（ProcessEngine USM 分支）里模糊底图和混合循环都走并行。
+     */
+    fun usmRange(
+        src: IntArray, blurred: IntArray, dst: IntArray,
+        width: Int, height: Int, y0: Int, y1: Int, amount: Float = 0.8f
+    ) {
+        for (y in y0 until y1) {
+            for (x in 0 until width) {
+                val i = y * width + x
+                val p = src[i]
+                val bp = blurred[i]
+                val r = channelUsm(p shr 16 and 0xFF, bp shr 16 and 0xFF, amount)
+                val g = channelUsm(p shr 8 and 0xFF, bp shr 8 and 0xFF, amount)
+                val b = channelUsm(p and 0xFF, bp and 0xFF, amount)
+                dst[i] = (p and 0xFF000000.toInt()) or (r shl 16) or (g shl 8) or b
+            }
+        }
     }
 
     private fun channelUsm(orig: Int, blurred: Int, amount: Float): Int {
