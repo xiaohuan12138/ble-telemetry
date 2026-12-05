@@ -111,11 +111,31 @@ object Transformer {
         val orientation = exif.getAttributeInt(
             ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL
         )
+        // 旋转类走 rotate()；镜像类（翻转+转角组合）用 Matrix 一步到位
+        val flipped: Bitmap? = when (orientation) {
+            // 水平镜像：x 轴翻转
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL ->
+                Bitmap.createBitmap(src, 0, 0, src.width, src.height,
+                    Matrix().apply { postScale(-1f, 1f) }, true)
+            // 垂直镜像 = 水平镜像后再转 180°
+            ExifInterface.ORIENTATION_FLIP_VERTICAL ->
+                Bitmap.createBitmap(src, 0, 0, src.width, src.height,
+                    Matrix().apply { postScale(1f, -1f) }, true)
+            // 转置 = 转 90° 后再水平镜像（相机前置自拍的常见标记）
+            ExifInterface.ORIENTATION_TRANSPOSE ->
+                Bitmap.createBitmap(src, 0, 0, src.width, src.height,
+                    Matrix().apply { postRotate(90f); postScale(-1f, 1f) }, true)
+            // 转置的逆 = 转 270° 后再水平镜像
+            ExifInterface.ORIENTATION_TRANSVERSE ->
+                Bitmap.createBitmap(src, 0, 0, src.width, src.height,
+                    Matrix().apply { postRotate(270f); postScale(-1f, 1f) }, true)
+            else -> null
+        }
+        if (flipped != null) return flipped
         val degrees = when (orientation) {
             ExifInterface.ORIENTATION_ROTATE_90 -> 90f
             ExifInterface.ORIENTATION_ROTATE_180 -> 180f
             ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> 0f   // 镜像场景本项目简化为不处理
             else -> 0f
         }
         return if (degrees != 0f) rotate(src, degrees) else src

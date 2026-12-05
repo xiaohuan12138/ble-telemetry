@@ -268,6 +268,24 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
         }
     }
 
+    /**
+     * ML Kit 中文识别器：懒加载单例。
+     * getClient 底层要加载 native 模型（几十毫秒），原来每次识别都新建+close，
+     * 连续点两次 OCR 就重复付两次模型加载成本；改为首次 runOcr 时创建，
+     * ViewModel 销毁（onCleared）时统一释放。
+     */
+    private val ocrRecognizer by lazy {
+        com.google.mlkit.vision.text.TextRecognition.getClient(
+            com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions.Builder().build()
+        )
+    }
+
+    /** 释放 ML Kit 识别器的 native 资源（离开编辑页时调用） */
+    override fun onCleared() {
+        ocrRecognizer.close()
+        super.onCleared()
+    }
+
     /** 还原到最初打开的样子（压栈后清空几何与全部参数，还原本身也可撤销） */
     fun reset() {
         val s = _state.value
@@ -292,13 +310,8 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
             _state.value = _state.value.copy(busy = true)
             val text = withContext(Dispatchers.Default) {
                 val image = com.google.mlkit.vision.common.InputImage.fromBitmap(bmp, 0)
-                val recognizer = com.google.mlkit.vision.text.TextRecognition.getClient(
-                    com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions.Builder().build()
-                )
                 // Task.await()（来自 coroutines-play-services）把回调转 suspend，避免手写嵌套
-                val result = recognizer.process(image).await()
-                recognizer.close()
-                result.text
+                ocrRecognizer.process(image).await().text
             }
             _state.value = _state.value.copy(busy = false, ocrText = text.ifBlank { null })
         }
