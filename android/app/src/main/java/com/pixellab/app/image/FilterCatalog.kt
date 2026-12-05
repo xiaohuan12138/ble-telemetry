@@ -56,4 +56,24 @@ object FilterCatalog {
 
     /** 算法横向对比模式的参与者（同一张图跑四个滤波，看效果和耗时差异） */
     val compareKeys: List<String> = listOf("MEAN_BLUR", "GAUSSIAN", "MEDIAN", "BILATERAL")
+
+    // ══════ 展示属性单一数据源：图库色标从 PhotoAdapter 收拢到这里， ══════
+    // ══════ 新加滤镜只需要在 chips 加一行 + colorOf 加一个色值         ══════
+
+    /** 滤镜 → 色标颜色（图库列表色点，靛紫系主题 + 各滤镜一个区分色） */
+    private val FILTER_COLORS = mapOf(
+        "GAUSSIAN" to 0xFF6366F1.toInt(),
+        "GRAYSCALE" to 0xFF64748B.toInt(),
+        "SHARPEN" to 0xFFF59E0B.toInt(),
+        "MEAN_BLUR" to 0xFF38BDF8.toInt(),
+        "EDGE" to 0xFF14B8A6.toInt(),
+        "EMBOSS" to 0xFFA78BFA.toInt(),
+        "SOBEL_V" to 0xFFEF4444.toInt(),
+        "MEDIAN" to 0xFFF97316.toInt(),
+        "EQUALIZE" to 0xFF10B981.toInt(),
+        "OTSU" to 0xFF0EA5E9.toInt()
+    )
+
+    /** 色标查询：未登记的滤镜回退中性灰 */
+    fun colorOf(key: String): Int = FILTER_COLORS[key] ?: 0xFF94A3B8.toInt()
 }

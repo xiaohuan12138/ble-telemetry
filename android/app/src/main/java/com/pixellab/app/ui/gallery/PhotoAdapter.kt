@@ -12,7 +12,6 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.pixellab.app.R
 import com.pixellab.app.data.db.PhotoEntity
-import com.pixellab.app.image.FilterPreset
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -41,32 +40,65 @@ class PhotoAdapter(
         }
         private val TIME_FMT = SimpleDateFormat("MM-dd HH:mm", Locale.CHINA)
 
-        /** 滤镜 → 色标颜色（靛紫系主题 + 各滤镜一个区分色） */
-        private val FILTER_COLORS = mapOf(
-            "GAUSSIAN" to 0xFF6366F1.toInt(),
-            "GRAYSCALE" to 0xFF64748B.toInt(),
-            "SHARPEN" to 0xFFF59E0B.toInt(),
-            "MEAN_BLUR" to 0xFF38BDF8.toInt(),
-            "EDGE" to 0xFF14B8A6.toInt(),
-            "EMBOSS" to 0xFFA78BFA.toInt(),
-            "SOBEL_V" to 0xFFEF4444.toInt(),
-            "MEDIAN" to 0xFFF97316.toInt(),
-            "EQUALIZE" to 0xFF10B981.toInt(),
-            "OTSU" to 0xFF0EA5E9.toInt()
-        )
+        // ═══ 缩略图加载：LruCache + 异步解码（不引 Glide/Coil 的自写轻量方案） ═══
+        //
+        // 原实现每次 onBindViewHolder 都同步 decodeFile：快速滚动 = 反复磁盘 IO + 解码
+        // 同一批文件，还会掉帧。现在三件套：
+        //   1. LruCache 按路径缓存解码结果（内存上限 = 最大堆的 1/8，超限自动淘汰最旧）；
+        //   2. 解码丢到单线程 Executor，主线程只收结果，滚动零阻塞；
+        //   3. 回调前比对 ImageView.tag 是否还是当前条目的路径，防止快速滚动后
+        //      "旧图贴到新条目"的错位（RecyclerView 复用的经典坑）。
 
-        /** 未登记的滤镜回退中性灰 */
-        private fun filterColor(key: String) =
-            FILTER_COLORS[key] ?: 0xFF94A3B8.toInt()
+        /** 常驻单线程解码池：解码本身是磁盘 IO + CPU，单线程串行足够（多线程反而抢内存） */
+        private val decodePool = java.util.concurrent.Executors.newSingleThreadExecutor()
 
-        /** 滤镜显示名（GAUSSIAN/GRAYSCALE 与特殊滤镜不在 FilterPreset 枚举里，单独给名） */
-        private fun filterLabel(key: String) = when (key) {
-            "GAUSSIAN" -> "高斯模糊"
-            "GRAYSCALE" -> "灰度"
-            "EQUALIZE" -> "直方图均衡"
-            "OTSU" -> "自动二值化"
-            "MEDIAN" -> "中值滤波"
-            else -> FilterPreset.fromName(key).displayName
+        /** 解码完成切回主线程更新 UI 用 */
+        private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+        /** 内存缓存：key = 缩略图路径，value = 解码好的 Bitmap；容量按字节计 */
+        private val thumbCache = object : android.util.LruCache<String, android.graphics.Bitmap>(cacheSizeBytes()) {
+            override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
+        }
+
+        /** 缓存上限 = 最大堆内存的 1/8（LruCache 官方推荐比例） */
+        private fun cacheSizeBytes(): Int {
+            val maxBytes = Runtime.getRuntime().maxMemory()
+            return (maxBytes / 8).coerceAtLeast(4 * 1024 * 1024).toInt()
+        }
+
+        /**
+         * 两次解码限尺寸：先 inJustDecodeBounds 只读宽高（不分配像素），
+         * 算出 inSampleSize（2 的幂）再真解码——256px 的缩略图最多省 16 倍内存
+         */
+        private fun decodeThumb(path: String, target: Int): android.graphics.Bitmap? {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= target && bounds.outHeight / (sample * 2) >= target) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            return BitmapFactory.decodeFile(path, opts)
+        }
+
+        /** 异步取缩略图：命中缓存同步回调，未命中后台解码后回主线程贴图（带 tag 防错位） */
+        fun loadThumb(view: android.widget.ImageView, path: String, fallbackRes: Int) {
+            view.tag = path
+            val cached = thumbCache.get(path)
+            if (cached != null) {
+                view.setImageBitmap(cached)
+                return
+            }
+            view.setImageResource(fallbackRes)
+            decodePool.execute {
+                val bmp = decodeThumb(path, com.pixellab.app.image.Transformer.THUMB_MAX_EDGE) ?: return@execute
+                thumbCache.put(path, bmp)
+                mainHandler.post {
+                    // 复用错位防护：这个 ImageView 已经被滚到别的条目就丢弃结果
+                    if (view.tag == path) view.setImageBitmap(bmp)
+                }
+            }
         }
     }
 
@@ -91,13 +123,18 @@ class PhotoAdapter(
     fun selectedPhotos(): List<PhotoEntity> =
         currentList.filter { it.id in selectedIds }
 
-    /** 退出多选并整页刷新 */
+    /** 退出多选并逐条刷新（比 notifyDataSetChanged 整页重绘少一次全量重绑定） */
     fun clearSelection() {
         if (!selectionMode && selectedIds.isEmpty()) return
         selectionMode = false
         selectedIds.clear()
-        notifyDataSetChanged()
+        refreshAllRows()
         onSelectionChanged(0)
+    }
+
+    /** 逐条 notifyItemChanged：RecyclerView 能复用/做动画，观感比整页刷平滑 */
+    private fun refreshAllRows() {
+        for (i in currentList.indices) notifyItemChanged(i)
     }
 
     private fun toggleSelect(photo: PhotoEntity) {
@@ -105,7 +142,7 @@ class PhotoAdapter(
         // 全部取消时自动退出多选模式，避免停在"空选择"状态
         if (selectedIds.isEmpty()) {
             selectionMode = false
-            notifyDataSetChanged()
+            refreshAllRows()
         } else {
             val pos = currentList.indexOfFirst { it.id == photo.id }
             if (pos >= 0) notifyItemChanged(pos)
@@ -118,17 +155,12 @@ class PhotoAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) {
         val photo = getItem(position)
-        // 缩略图是独立的小文件（≤256px），直接解码不卡列表。
-        // 不引 Glide/Coil 是刻意的：加载逻辑自己写，答辩少一个"三方库帮你做了什么"的黑盒
-        val bmp = BitmapFactory.decodeFile(photo.thumbPath)
-        if (bmp != null) {
-            holder.thumb.setImageBitmap(bmp)
-        } else {
-            holder.thumb.setImageResource(R.drawable.ic_tab_gallery)
-        }
-        holder.filter.text = filterLabel(photo.filterName)
-        // 滤镜色标：一眼区分这条记录用了哪类滤镜（颜色与 FilterChipAdapter 主题一致）
-        holder.dot.backgroundTintList = ColorStateList.valueOf(filterColor(photo.filterName))
+        // 缩略图走 LruCache + 异步解码（companion 里 loadThumb），主线程零磁盘 IO
+        loadThumb(holder.thumb, photo.thumbPath, R.drawable.ic_tab_gallery)
+        holder.filter.text = com.pixellab.app.image.FilterCatalog.displayName(photo.filterName)
+        // 滤镜色标：一眼区分这条记录用了哪类滤镜（色标数据源收拢在 FilterCatalog）
+        holder.dot.backgroundTintList =
+            ColorStateList.valueOf(com.pixellab.app.image.FilterCatalog.colorOf(photo.filterName))
         holder.meta.text = "${photo.width}×${photo.height} · ${photo.costMs} ms"
         holder.time.text = TIME_FMT.format(Date(photo.createdAt))
 
@@ -150,7 +182,7 @@ class PhotoAdapter(
             if (!selectionMode) {
                 selectionMode = true
                 selectedIds.add(photo.id)
-                notifyDataSetChanged()
+                refreshAllRows()
                 onSelectionChanged(selectedIds.size)
                 true
             } else {
