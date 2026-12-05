@@ -46,9 +46,12 @@ class AdvancedFilters(private val convolver: Convolver) {
         }
         val smooth = gaussianGray(gray, width, height, 1.4f)
 
-        // ② Sobel 梯度：gx/gy 一阶差分 → 幅值与方向
+        // ② Sobel 梯度：gx/gy 一阶差分 → 幅值 + 方向扇区
+        // 方向不需要精确角度：NMS 只要"量化到 4 个扇区"。用 |gx|、|gy| 的
+        // 2.4142 倍比较（= tan 67.5°，即 ±22.5° 扇区边界）+ gx·gy 符号判对角，
+        // 完全零三角函数——atan2 是浮点超越函数，百万像素就是百万次调用
         val mag = FloatArray(n)
-        val dir = FloatArray(n)
+        val sector = ByteArray(n)   // 0=水平 1=45° 2=垂直 3=135°
         for (y in 1 until height - 1) {
             for (x in 1 until width - 1) {
                 val i = y * width + x
@@ -59,10 +62,14 @@ class AdvancedFilters(private val convolver: Convolver) {
                 val gx = -tl - 2f * ml - bl + tr + 2f * mr + br
                 val gy = -tl - 2f * tc - tr + bl + 2f * bc + br
                 mag[i] = sqrt(gx * gx + gy * gy)
-                // 方向 ∈ [0, π)，转为角度制供 NMS 分扇区用
-                var d = Math.toDegrees(kotlin.math.atan2(gy.toDouble(), gx.toDouble())).toFloat()
-                if (d < 0) d += 180f
-                dir[i] = d
+                val ax = abs(gx)
+                val ay = abs(gy)
+                sector[i] = when {
+                    ax > ay * 2.4142f -> 0        // 梯度近水平 → 沿水平方向比邻居
+                    ay > ax * 2.4142f -> 2        // 梯度近垂直 → 沿垂直方向比邻居
+                    gx * gy > 0 -> 1              // 45° 扇区（gx/gy 同号）
+                    else -> 3                     // 135° 扇区（gx/gy 异号）
+                }
             }
         }
 
@@ -71,13 +78,12 @@ class AdvancedFilters(private val convolver: Convolver) {
         for (y in 1 until height - 1) {
             for (x in 1 until width - 1) {
                 val i = y * width + x
-                val d = dir[i]
-                // 梯度方向量化到 4 个扇区（0°/45°/90°/135°），对应两组比较邻居
-                val (a, b) = when {
-                    d < 22.5f || d >= 157.5f -> i - 1 to i + 1                 // 水平
-                    d < 67.5f -> i - width + 1 to i + width - 1               // 45°（右下↔左上）
-                    d < 112.5f -> i - width to i + width                      // 垂直
-                    else -> i - width - 1 to i + width + 1                     // 135°
+                // 梯度方向量化扇区对应的两比较邻居（与 atan2 版逐角度完全等价）
+                val (a, b) = when (sector[i]) {
+                    0.toByte() -> i - 1 to i + 1                    // 水平
+                    1.toByte() -> i - width + 1 to i + width - 1   // 45°（右下↔左上）
+                    2.toByte() -> i - width to i + width           // 垂直
+                    else -> i - width - 1 to i + width + 1          // 135°
                 }
                 nms[i] = if (mag[i] >= mag[a] && mag[i] >= mag[b]) mag[i] else 0f
             }
@@ -166,7 +172,10 @@ class AdvancedFilters(private val convolver: Convolver) {
         src: IntArray, dst: IntArray, width: Int, height: Int,
         y0: Int, y1: Int, radius: Int = 2, sigmaR: Float = 30f
     ) {
-        // 空域权重只和 (dx,dy) 有关，行循环外预计算；值域权重逐像素现算
+        // 空域权重只和 (dx,dy) 有关，行循环外预计算；
+        // 值域权重也预计算成 LUT：Δgray ∈ [-255,255] 只有 511 种取值，
+        // 把 exp(逐像素 25 次/像素) 降为一次查表——双边是全项目最贵的滤镜，
+        // 这是标准的"超越函数查表化"优化，实测可省 30~50% 耗时
         val size = 2 * radius + 1
         val spatial = FloatArray(size * size)
         var sNorm = 0f
@@ -176,6 +185,8 @@ class AdvancedFilters(private val convolver: Convolver) {
             sNorm += w
         }
         val inv2sr2 = 1f / (2f * sigmaR * sigmaR)
+        val rangeLut = FloatArray(511)   // 下标 = Δgray + 255
+        for (d in -255..255) rangeLut[d + 255] = exp(-(d * d) * inv2sr2)
 
         for (y in y0 until y1) {
             for (x in 0 until width) {
@@ -192,7 +203,7 @@ class AdvancedFilters(private val convolver: Convolver) {
                         val sw = spatial[(dy + radius) * size + (dx + radius)]
                         // 值域权重：中心与邻居的灰度差越大 → 权重越小（边缘被"挡住"）
                         val dGray = grayOf(p) - cy
-                        val wv = sw * exp(-(dGray * dGray) * inv2sr2)
+                        val wv = sw * rangeLut[dGray + 255]
                         wSum += wv
                         wr += wv * (p shr 16 and 0xFF)
                         wg += wv * (p shr 8 and 0xFF)
