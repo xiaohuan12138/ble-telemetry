@@ -639,9 +639,13 @@ class AdvancedFilters(private val convolver: Convolver) {
                 mulLeftBT(freq, t1)      // t1 = Bᵀ·F
                 mulRightB(t1, rec)       // rec = t1·B = Bᵀ·F·B
                 // ── 写回 + 保色相缩放 ──
+                // 写回用块内真实坐标，越界部分 continue 跳过：
+                // 原实现写回也 clamp，导致图宽/高非 8 倍数时最后一块的多行/列
+                // 重复覆盖同一像素，末行/末列只剩块内第 7 行的反变换结果（边缘重建错误）
                 for (v in 0 until 8) for (u in 0 until 8) {
-                    val yy = min(height - 1, by + v)
-                    val xx = min(width - 1, bx + u)
+                    val yy = by + v
+                    val xx = bx + u
+                    if (yy >= height || xx >= width) continue   // 越界填充区只进变换不写回
                     val idx = yy * width + xx
                     val yNew = rec[v * 8 + u].roundToInt().coerceIn(0, 255)
                     val p = pixels[idx]

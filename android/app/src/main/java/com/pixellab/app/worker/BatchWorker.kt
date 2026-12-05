@@ -37,6 +37,7 @@ class BatchWorker(appContext: Context, params: WorkerParameters) :
         if (paths.isEmpty()) return Result.failure()
 
         var ok = 0
+        var fail = 0
         for ((index, path) in paths.withIndex()) {
             try {
                 // 每张图：解码 → 卷积 → 保存 → 写历史，全部 IO/计算都切到 IO 池
@@ -66,7 +67,9 @@ class BatchWorker(appContext: Context, params: WorkerParameters) :
                 }
                 if (done) ok++
             } catch (e: Exception) {
-                // 单张失败不中断整批：跳过继续处理下一张
+                // 单张失败不中断整批，但必须留痕："9 张只成功 6 张"时能定位是哪张、为什么
+                android.util.Log.e("BatchWorker", "单张处理失败: $path", e)
+                fail++
                 continue
             }
 
@@ -83,7 +86,9 @@ class BatchWorker(appContext: Context, params: WorkerParameters) :
         RecentWidgetProvider.notifyDataChanged(applicationContext)
         notifyDone(ok, paths.size)
 
-        return Result.success(androidx.work.workDataOf(KEY_OK to ok))
+        return Result.success(
+            androidx.work.workDataOf(KEY_OK to ok, KEY_FAIL to fail)
+        )
     }
 
     /**
@@ -121,6 +126,7 @@ class BatchWorker(appContext: Context, params: WorkerParameters) :
         const val KEY_DONE = "done"
         const val KEY_TOTAL = "total"
         const val KEY_OK = "ok"
+        const val KEY_FAIL = "fail"
 
         private const val CHANNEL_ID = "batch_done"
         private const val NOTIFY_ID = 1001

@@ -38,13 +38,17 @@ object ProcessEngine {
     /**
      * 从磁盘加载"编辑尺寸"的 Bitmap：
      * 两次解码限尺寸（Transformer.decodeScaled）→ 按 EXIF orientation 转正。
+     * EXIF 流用 use{} 包住：异常路径也保证关闭文件句柄（原实现 FileInputStream
+     * 从不 close，连续开关编辑页会累积泄漏，批量场景可能触发 Too many open files）。
      * @param maxEdge 最长边上限，来自设置页
      */
     fun loadForEdit(path: String, maxEdge: Int): Bitmap? {
         val bmp = Transformer.decodeScaled(path, maxEdge) ?: return null
         val rotated = runCatching {
-            val exif = Transformer.readExif(java.io.FileInputStream(path))
-            Transformer.applyExifOrientation(path, bmp, exif)
+            File(path).inputStream().use { ins ->
+                val exif = Transformer.readExif(ins)
+                Transformer.applyExifOrientation(path, bmp, exif)
+            }
         }.getOrDefault(bmp)   // EXIF 读取失败（如截图）就用原始方向，不阻塞主流程
         return rotated
     }
