@@ -26,19 +26,28 @@ object RecipeChain {
      * 顺序执行配方链：src → step1 → step2 → … → 最终结果。
      * 总耗时 = 各步耗时之和（存历史记录时与单步口径一致，都是"毫秒"）。
      * 空链直接返回原图（引用相等，调用方可用 === 判断"没执行"）。
+     *
+     * 走 pixel 级管线（[ProcessEngine.applyFilterPixels]）而不是每步 [ProcessEngine.applyFilter]：
+     * 后者每步都要 getPixels + setPixels 两次全图 memcpy 并新建一张 Bitmap，
+     * 5 步链 = 10 次 5MB 拷贝 + 5 张中间大图；这里只在链首尾各转换一次。
      */
     fun apply(src: Bitmap, steps: List<RecipeStep>): Pair<Bitmap, Long> {
         if (steps.isEmpty()) return src to 0L
-        var cur = src
-        var total = 0L
+        val start = android.os.SystemClock.elapsedRealtime()
+        val w = src.width
+        val h = src.height
+        var cur = ProcessEngine.PixelResult(IntArray(w * h).also {
+            src.getPixels(it, 0, w, 0, 0, w, h)
+        }, w, h)
         for (step in steps) {
-            val (bmp, cost) = ProcessEngine.applyFilter(
-                cur, step.filterKey, step.strength, step.brightness, step.contrast
+            cur = ProcessEngine.applyFilterPixels(
+                cur.pixels, cur.width, cur.height,
+                step.filterKey, step.strength, step.brightness, step.contrast, null
             )
-            cur = bmp
-            total += cost
         }
-        return cur to total
+        val out = Bitmap.createBitmap(cur.width, cur.height, Bitmap.Config.ARGB_8888)
+        out.setPixels(cur.pixels, 0, cur.width, 0, 0, cur.width, cur.height)
+        return out to (android.os.SystemClock.elapsedRealtime() - start)
     }
 
     /** 步骤 → JSON 数组字符串。字段 f/s/b/c 压缩命名，减小 opsJson 体积 */

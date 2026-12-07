@@ -43,6 +43,20 @@ android {
         viewBinding = true
     }
 
+    /**
+     * ABI 分包：ML Kit bundled 中文模型自带 arm64-v8a / armeabi-v7a / x86 / x86_64
+     * 四套 .so，不分包时单个 APK 白装 3 套用不到的架构。
+     * 只留模拟器/真机最常用的两种，安装体积能少一半以上。
+     */
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"

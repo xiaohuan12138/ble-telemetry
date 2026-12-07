@@ -34,4 +34,14 @@ Android Studio 打开 `android/` 目录，minSdk 26，AGP 9.5 + Gradle 9.6。
 
 ## 单元测试
 
-`ConvolverTest`：14 项，手工可算小图逐核验证卷积数学行为。
+共 **49 项**，全部通过（`gradlew :app:testDebugUnitTest`）：
+
+| 测试类 | 项数 | 覆盖内容 |
+|---|---|---|
+| `ConvolverTest` | 25 | 手工可算小图逐核验证卷积数学行为（3×3 卷积 / 中值 / 高斯 / 灰度 / 均衡 / Otsu / 调参 LUT） |
+| `AdvancedFiltersTest` | 15 | Canny / CLAHE / USM / 双边 / 插值 / HSV / DCT 的数学性质断言 |
+| `ParallelEquivalenceTest` | 6 | **串行 == 并行**逐元素一致（卷积 / 中值 / 高斯 / DCT）+ 分块异常必须传回调用方 |
+| `RecipeChainTest` | 3 | 配方链 JSON 往返 / 空链 / 中文摘要 |
+
+`ParallelEquivalenceTest` 是"分块并行不改变算法语义"的量化证据：同一随机输入，
+串行整图算一遍、按行分块并行算一遍，逐元素 `assertArrayEquals`。

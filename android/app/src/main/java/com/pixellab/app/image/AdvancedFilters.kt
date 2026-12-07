@@ -663,46 +663,51 @@ class AdvancedFilters(private val convolver: Convolver) {
         val scale = if (quality < 50) 5000f / quality else 200f - 2f * quality
         val q = IntArray(64) { i -> max(1, (quantTable[i] * scale / 100f).roundToInt()) }
 
-        // 8×8 工作区（块越界部分用边缘像素填充，不做零填充避免边界伪影）
-        val blk = FloatArray(64)
-        val t1 = FloatArray(64)
-        val freq = FloatArray(64)
-        val rec = FloatArray(64)
+        // 8×8 工作区改为每个分块各一套：DCT 按"块行"分块并行后，
+        // 跨线程共享工作区会互相踩数据（这是 DCT 作为唯一串行滤镜的最后一块短板）
+        val blocksY = (height + 7) / 8
         val out = IntArray(n)
 
-        for (by in 0 until height step 8) {
-            for (bx in 0 until width step 8) {
-                // ── 取块（越界 clamp）──
-                for (v in 0 until 8) for (u in 0 until 8) {
-                    val yy = min(height - 1, by + v)
-                    val xx = min(width - 1, bx + u)
-                    blk[v * 8 + u] = gray[yy * width + xx].toFloat()
-                }
-                // ── 正向 DCT：F = B·S·Bᵀ（两次矩阵乘，O(8³) 每块）──
-                mulLeftB(blk, t1)        // t1 = B·S
-                mulRightBT(t1, freq)     // freq = t1·Bᵀ = B·S·Bᵀ
-                // ── 量化：JPEG 丢信息的唯一一步，除法取整把高频小系数压成 0 ──
-                for (i in 0 until 64) freq[i] = ((freq[i] / q[i]).roundToInt() * q[i]).toFloat()
-                // ── 逆 DCT：S = Bᵀ·F·B（B 正交，逆变换转置即可）──
-                mulLeftBT(freq, t1)      // t1 = Bᵀ·F
-                mulRightB(t1, rec)       // rec = t1·B = Bᵀ·F·B
-                // ── 写回 + 保色相缩放 ──
-                // 写回用块内真实坐标，越界部分 continue 跳过：
-                // 原实现写回也 clamp，导致图宽/高非 8 倍数时最后一块的多行/列
-                // 重复覆盖同一像素，末行/末列只剩块内第 7 行的反变换结果（边缘重建错误）
-                for (v in 0 until 8) for (u in 0 until 8) {
-                    val yy = by + v
-                    val xx = bx + u
-                    if (yy >= height || xx >= width) continue   // 越界填充区只进变换不写回
-                    val idx = yy * width + xx
-                    val yNew = rec[v * 8 + u].roundToInt().coerceIn(0, 255)
-                    val p = pixels[idx]
-                    val gy = gray[idx]
-                    val ratio = if (gy == 0) 256 else (yNew * 256) / gy
-                    val r = ((p shr 16 and 0xFF) * ratio shr 8).coerceIn(0, 255)
-                    val g = ((p shr 8 and 0xFF) * ratio shr 8).coerceIn(0, 255)
-                    val b = ((p and 0xFF) * ratio shr 8).coerceIn(0, 255)
-                    out[idx] = (p and 0xFF000000.toInt()) or (r shl 16) or (g shl 8) or b
+        ProcessEngine.parallelSplit(blocksY) { b0, b1 ->
+            val blk = FloatArray(64)
+            val t1 = FloatArray(64)
+            val freq = FloatArray(64)
+            val rec = FloatArray(64)
+            for (bi in b0 until b1) {
+                val by = bi * 8
+                for (bx in 0 until width step 8) {
+                    // ── 取块（越界 clamp）──
+                    for (v in 0 until 8) for (u in 0 until 8) {
+                        val yy = min(height - 1, by + v)
+                        val xx = min(width - 1, bx + u)
+                        blk[v * 8 + u] = gray[yy * width + xx].toFloat()
+                    }
+                    // ── 正向 DCT：F = B·S·Bᵀ（两次矩阵乘，O(8³) 每块）──
+                    mulLeftB(blk, t1)        // t1 = B·S
+                    mulRightBT(t1, freq)     // freq = t1·Bᵀ = B·S·Bᵀ
+                    // ── 量化：JPEG 丢信息的唯一一步，除法取整把高频小系数压成 0 ──
+                    for (i in 0 until 64) freq[i] = ((freq[i] / q[i]).roundToInt() * q[i]).toFloat()
+                    // ── 逆 DCT：S = Bᵀ·F·B（B 正交，逆变换转置即可）──
+                    mulLeftBT(freq, t1)      // t1 = Bᵀ·F
+                    mulRightB(t1, rec)       // rec = t1·B = Bᵀ·F·B
+                    // ── 写回 + 保色相缩放 ──
+                    // 写回用块内真实坐标，越界部分 continue 跳过：
+                    // 原实现写回也 clamp，导致图宽/高非 8 倍数时最后一块的多行/列
+                    // 重复覆盖同一像素，末行/末列只剩块内第 7 行的反变换结果（边缘重建错误）
+                    for (v in 0 until 8) for (u in 0 until 8) {
+                        val yy = by + v
+                        val xx = bx + u
+                        if (yy >= height || xx >= width) continue   // 越界填充区只进变换不写回
+                        val idx = yy * width + xx
+                        val yNew = rec[v * 8 + u].roundToInt().coerceIn(0, 255)
+                        val p = pixels[idx]
+                        val gy = gray[idx]
+                        val ratio = if (gy == 0) 256 else (yNew * 256) / gy
+                        val r = ((p shr 16 and 0xFF) * ratio shr 8).coerceIn(0, 255)
+                        val g = ((p shr 8 and 0xFF) * ratio shr 8).coerceIn(0, 255)
+                        val b = ((p and 0xFF) * ratio shr 8).coerceIn(0, 255)
+                        out[idx] = (p and 0xFF000000.toInt()) or (r shl 16) or (g shl 8) or b
+                    }
                 }
             }
         }

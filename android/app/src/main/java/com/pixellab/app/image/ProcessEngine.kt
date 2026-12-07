@@ -22,6 +22,13 @@ import kotlin.math.min
  */
 object ProcessEngine {
 
+    /**
+     * 像素级处理结果：数组 + 尺寸。
+     * 尺寸必须跟着走——插值类滤镜（2× 放大）会改变宽高，
+     * 配方链在像素数组上串联时下一跳要用新尺寸。
+     */
+    data class PixelResult(val pixels: IntArray, val width: Int, val height: Int)
+
     /** Convolver 无状态（全部局部变量），单例复用免去每次调用的对象分配 */
     private val convolver = Convolver()
 
@@ -134,6 +141,28 @@ object ProcessEngine {
         val pixels = IntArray(w * h)
         src.getPixels(pixels, 0, w, 0, 0, w, h)   // 一次性搬进数组，避免逐像素 JNI
 
+        val res = applyFilterPixels(pixels, w, h, filterKey, strength, brightness, contrast, customKernel)
+
+        val result = Bitmap.createBitmap(res.width, res.height, Bitmap.Config.ARGB_8888)
+        result.setPixels(res.pixels, 0, res.width, 0, 0, res.width, res.height)
+        return result to (SystemClock.elapsedRealtime() - start)
+    }
+
+    /**
+     * 像素级管线（[applyFilter] 的内核，也是配方链的复用入口）。
+     *
+     * 为什么单独暴露：配方链每步都调一次 [applyFilter] 的话，
+     * 每步要做两次全尺寸 memcpy（getPixels + setPixels）和一次 Bitmap 分配，
+     * 5 步链 = 10 次 5MB 拷贝 + 5 张中间大图。走这里只在链的首尾各转换一次。
+     */
+    fun applyFilterPixels(
+        pixels: IntArray, w: Int, h: Int,
+        filterKey: String,
+        strength: Float,
+        brightness: Int,
+        contrast: Int,
+        customKernel: FloatArray?
+    ): PixelResult {
         // 强度混合系数：整数域 lerp，避免浮点逐像素开销
         val k = (strength.coerceIn(0f, 1f) * 255).toInt()
 
@@ -184,15 +213,15 @@ object ProcessEngine {
                 // —— 插值对比：输出尺寸变 2×（三套插值同一张图放大看锯齿）——
                 "NEAREST2X" -> {
                     val (px2, nw, nh) = advanced.resize(pixels, w, h, 2, AdvancedFilters.Resample.NEAREST)
-                    return finishFilter(px2, nw, nh, pixels, k, brightness, contrast, start)
+                    return finishFilterPixels(px2, nw, nh, pixels, k, brightness, contrast)
                 }
                 "BILINEAR2X" -> {
                     val (px2, nw, nh) = advanced.resize(pixels, w, h, 2, AdvancedFilters.Resample.BILINEAR)
-                    return finishFilter(px2, nw, nh, pixels, k, brightness, contrast, start)
+                    return finishFilterPixels(px2, nw, nh, pixels, k, brightness, contrast)
                 }
                 "BICUBIC2X" -> {
                     val (px2, nw, nh) = advanced.resize(pixels, w, h, 2, AdvancedFilters.Resample.BICUBIC)
-                    return finishFilter(px2, nw, nh, pixels, k, brightness, contrast, start)
+                    return finishFilterPixels(px2, nw, nh, pixels, k, brightness, contrast)
                 }
                 // —— 自定义卷积核（编辑页 9 宫格输入）——
                 "CUSTOM" -> {
@@ -231,10 +260,7 @@ object ProcessEngine {
                 }
             }
         }
-
-        val result = Bitmap.createBitmap(out.size / h, h, Bitmap.Config.ARGB_8888)
-        result.setPixels(out, 0, result.width, 0, 0, result.width, h)
-        return result to (SystemClock.elapsedRealtime() - start)
+        return PixelResult(out, w, h)
     }
 
     /** 并行两趟可分离高斯：水平趟按行切、垂直趟按列切（GAUSSIAN 滤镜与 USM 底图共用） */
@@ -255,10 +281,10 @@ object ProcessEngine {
      * 插值缩放滤镜的收尾：输出尺寸是 2×，与输入数组长度不同，
      * 强度混合与点操作独立做一遍（原图 pixels 长度对不上 out，逐像素混合按缩小坐标对齐）。
      */
-    private fun finishFilter(
+    private fun finishFilterPixels(
         out: IntArray, nw: Int, nh: Int, pixels: IntArray,
-        k: Int, brightness: Int, contrast: Int, start: Long
-    ): Pair<Bitmap, Long> {
+        k: Int, brightness: Int, contrast: Int
+    ): PixelResult {
         var final = out
         if (k < 255) {
             // 2× 放大后再缩回原尺寸做混合，混合完维持 2× 输出（预览对比锯齿更直观）
@@ -275,9 +301,7 @@ object ProcessEngine {
             final = mixed
         }
         final = convolver.adjust(final, brightness, contrast)
-        val result = Bitmap.createBitmap(nw, nh, Bitmap.Config.ARGB_8888)
-        result.setPixels(final, 0, nw, 0, 0, nw, nh)
-        return result to (SystemClock.elapsedRealtime() - start)
+        return PixelResult(final, nw, nh)
     }
 
     /**

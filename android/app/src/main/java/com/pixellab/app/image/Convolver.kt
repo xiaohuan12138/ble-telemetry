@@ -213,6 +213,9 @@ class Convolver {
      * 人眼对绿色最敏感（约 60% 感知权重）、红色次之、蓝色最低，
      * 所以用 ITU-R BT.601 标准系数 0.299R + 0.587G + 0.114B，
      * 而不是简单 (R+G+B)/3——后者会把绿色偏多的场景压得过暗。
+     *
+     * 定点实现（系数放大 1000 倍取整），与 AdvancedFilters.grayOf / equalize / otsu
+     * 完全同一口径——浮点版本会在个别像素差 1 个灰度级，让"统计口径一致"的注释变成谎言。
      */
     fun grayscale(pixels: IntArray): IntArray {
         val out = IntArray(pixels.size)
@@ -221,7 +224,7 @@ class Convolver {
             val r = p shr 16 and 0xFF
             val g = p shr 8 and 0xFF
             val b = p and 0xFF
-            val y = (0.299f * r + 0.587f * g + 0.114f * b).toInt().coerceIn(0, 255)
+            val y = ((299 * r + 587 * g + 114 * b) / 1000).coerceIn(0, 255)
             out[i] = (p and 0xFF000000.toInt()) or (y shl 16) or (y shl 8) or y
         }
         return out
