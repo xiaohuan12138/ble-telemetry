@@ -1,11 +1,11 @@
 package com.pixellab.app.ui.stats
 
-import android.graphics.BitmapFactory
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pixellab.app.PixelLabApp
 import com.pixellab.app.data.db.PhotoEntity
 import com.pixellab.app.image.Histogram
+import com.pixellab.app.image.Transformer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,52 +59,62 @@ class StatsViewModel(private val app: PixelLabApp) : ViewModel() {
 
     /**
      * 选中一条记录：分别统计"原图"和"结果图"。
-     * 直方图是 O(N) 单遍扫描，在 Default 池跑，主线程只收结果。
+     *
+     * 两个关键点：
+     *   1. 解码限尺寸——源图是原始相机尺寸（4000×3000 = 48MB），直方图是统计量，
+     *      缩到 480 宽结果几乎一样（ReportGenerator 也是这么做的）。不限尺寸时
+     *      12MP 图峰值能到 200MB+，低端机必 OOM；
+     *   2. after 图只 getPixels 一次——灰度直方图和 RGB 分布共用同一份像素数组，
+     *      原来同一张图取了三遍、分配了三个全尺寸 IntArray。
+     *
+     * 解码是 IO/内存受限操作，统计是纯计算，两段分在不同调度器上跑。
      */
     fun select(photo: PhotoEntity) {
         viewModelScope.launch {
-            val (before, after, rgb, exif) = withContext(Dispatchers.Default) {
-                val hist = Histogram()
-                val beforeBmp = BitmapFactory.decodeFile(photo.sourcePath)
-                val afterBmp = BitmapFactory.decodeFile(photo.resultPath)
-                val beforeStats = beforeBmp?.let {
-                    val px = IntArray(it.width * it.height)
-                    it.getPixels(px, 0, it.width, 0, 0, it.width, it.height)
-                    hist.compute(px)
-                }
-                val afterStats = afterBmp?.let {
-                    val px = IntArray(it.width * it.height)
-                    it.getPixels(px, 0, it.width, 0, 0, it.width, it.height)
-                    hist.compute(px)
-                }
-                // RGB 分通道直方图：统计"处理后"结果图（色彩分布的变化最有看头）
-                val rgb = afterBmp?.let {
-                    val px = IntArray(it.width * it.height)
-                    it.getPixels(px, 0, it.width, 0, 0, it.width, it.height)
-                    hist.computeRgb(px)
-                }
-                val exif = runCatching {
-                    val e = androidx.exifinterface.media.ExifInterface(photo.sourcePath)
-                    buildString {
-                        appendLine("拍摄时间: ${e.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME) ?: "-"}")
-                        appendLine("相机型号: ${e.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_MODEL) ?: "-"}")
-                        appendLine("焦距: ${e.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH) ?: "-"}")
-                        appendLine("光圈: ${e.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER) ?: "-"}")
-                        appendLine("ISO: ${e.getAttribute("ISOSpeedRatings") ?: "-"}")
-                        appendLine("方向: ${e.getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, 1)}")
-                        appendLine("尺寸: ${e.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_IMAGE_WIDTH)}×${e.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_IMAGE_LENGTH)}")
-                    }.trim()
-                }.getOrDefault(null)
-                Quad(beforeStats, afterStats, rgb, exif)
+            // ① IO：限尺寸解码（最长边 480，实际采样后 ≤960）
+            val (beforeBmp, afterBmp) = withContext(Dispatchers.IO) {
+                Transformer.decodeScaled(photo.sourcePath, 480) to
+                        Transformer.decodeScaled(photo.resultPath, 480)
             }
+            // ② Default：单遍取像素 + 统计
+            val (before, after, rgb) = withContext(Dispatchers.Default) {
+                val hist = Histogram()
+                val beforeStats = beforeBmp?.let { hist.compute(pixelsOf(it)) }
+                // 同一个像素数组喂 compute 和 computeRgb，不再重复 getPixels
+                val aPx = afterBmp?.let { pixelsOf(it) }
+                val afterStats = aPx?.let { hist.compute(it) }
+                val rgbStats = aPx?.let { hist.computeRgb(it) }
+                Triple(beforeStats, afterStats, rgbStats)
+            }
+            beforeBmp?.recycle()
+            afterBmp?.recycle()
+            // ③ EXIF 读取很轻，顺手在 IO 上做
+            val exif = withContext(Dispatchers.IO) { readExifText(photo.sourcePath) }
             _state.value = _state.value.copy(
                 beforeStats = before, afterStats = after, rgbStats = rgb, exifText = exif
             )
         }
     }
 
-    /** 四元组：协程标准库只有 Triple，这里自带一个局部封装 */
-    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+    /** 取整张位图的 ARGB 像素（调用方负责控制位图尺寸） */
+    private fun pixelsOf(bmp: android.graphics.Bitmap): IntArray {
+        val px = IntArray(bmp.width * bmp.height)
+        bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        return px
+    }
+
+    private fun readExifText(path: String): String? = runCatching {
+        val e = androidx.exifinterface.media.ExifInterface(path)
+        buildString {
+            appendLine("拍摄时间: ${e.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_DATETIME) ?: "-"}")
+            appendLine("相机型号: ${e.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_MODEL) ?: "-"}")
+            appendLine("焦距: ${e.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_FOCAL_LENGTH) ?: "-"}")
+            appendLine("光圈: ${e.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_F_NUMBER) ?: "-"}")
+            appendLine("ISO: ${e.getAttribute("ISOSpeedRatings") ?: "-"}")
+            appendLine("方向: ${e.getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, 1)}")
+            appendLine("尺寸: ${e.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_IMAGE_WIDTH)}×${e.getAttribute(androidx.exifinterface.media.ExifInterface.TAG_IMAGE_LENGTH)}")
+        }.trim()
+    }.getOrNull()
 
     companion object {
         fun Factory(app: PixelLabApp) = object : androidx.lifecycle.ViewModelProvider.Factory {

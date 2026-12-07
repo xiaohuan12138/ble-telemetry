@@ -256,12 +256,22 @@ object ProcessEngine {
         return result to (SystemClock.elapsedRealtime() - start)
     }
 
-    /** 两个 ARGB 像素的逐通道线性插值：v = (src·(255−k) + dst·k) / 255 */
+    /**
+     * 两个 ARGB 像素的逐通道线性插值：v = (src·(255−k) + dst·k) / 255
+     *
+     * 用定点除法代替 / 255：v ∈ [0, 65025]，(v + 1 + (v shr 8)) shr 8 对全区间精确，
+     * ARM 上 sdiv 约 10 周期，百万像素 × 3 通道 = 300 万次除法，换成移位后基本归零。
+     */
     private fun mixPixel(src: Int, dst: Int, k: Int): Int {
-        fun mix(shift: Int): Int =
-            (((src shr shift and 0xFF) * (255 - k)) + ((dst shr shift and 0xFF) * k)) / 255
-        return 0xFF000000.toInt() or (mix(16) shl 16) or (mix(8) shl 8) or mix(0)
+        val inv = 255 - k
+        val r = div255((src shr 16 and 0xFF) * inv + (dst shr 16 and 0xFF) * k)
+        val g = div255((src shr 8 and 0xFF) * inv + (dst shr 8 and 0xFF) * k)
+        val b = div255((src and 0xFF) * inv + (dst and 0xFF) * k)
+        return 0xFF000000.toInt() or (r shl 16) or (g shl 8) or b
     }
+
+    /** v/255 的精确定点实现（v ∈ [0, 65025]），等价于整数除法但只有移位和加法 */
+    private fun div255(v: Int): Int = (v + 1 + (v shr 8)) shr 8
 
     /**
      * 算法横向对比模式：同一张图跑四个滤波，返回 "滤镜 key → (结果, 耗时)"。

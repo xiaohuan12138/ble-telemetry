@@ -50,60 +50,79 @@ class Convolver {
     ) {
         require(kernel.size == 9) { "3x3 卷积核长度必须是 9，实际 ${kernel.size}" }
 
+        // 核权重提到循环外：FloatArray 每次 get 都带边界检查，
+        // 百万像素 × 27 次访问，提成局部变量后彻底消失
+        val k0 = kernel[0]; val k1 = kernel[1]; val k2 = kernel[2]
+        val k3 = kernel[3]; val k4 = kernel[4]; val k5 = kernel[5]
+        val k6 = kernel[6]; val k7 = kernel[7]; val k8 = kernel[8]
+        val last = width - 1
+
         // 逐行扫描，y/x 是"当前像素"，对每个像素用核的 9 个权重取邻居加权求和
         for (y in y0 until y1) {
-            // 预先算好三个行号，clamp 到边界：越界时复制边缘行，避免黑边
-            val yUp = (y - 1).coerceIn(0, height - 1)
-            val yMid = y
-            val yDown = (y + 1).coerceIn(0, height - 1)
-            // 行首在数组中的偏移：像素按行主序存储，第 y 行从 y * width 开始
-            val rowUp = yUp * width
-            val rowMid = yMid * width
-            val rowDown = yDown * width
+            // 三个行号 clamp 到边界：越界时复制边缘行，避免黑边
+            val rowUp = (if (y > 0) y - 1 else 0) * width
+            val rowMid = y * width
+            val rowDown = (if (y < height - 1) y + 1 else height - 1) * width
+            val outRow = y * width
 
-            for (x in 0 until width) {
-                val xLeft = (x - 1).coerceIn(0, width - 1)
-                val xRight = (x + 1).coerceIn(0, width - 1)
-
-                // 9 个邻居像素（ARGB int），按核的顺序取
-                val p0 = pixels[rowUp + xLeft];   val p1 = pixels[rowUp + x];   val p2 = pixels[rowUp + xRight]
-                val p3 = pixels[rowMid + xLeft];  val p4 = pixels[rowMid + x];  val p5 = pixels[rowMid + xRight]
-                val p6 = pixels[rowDown + xLeft]; val p7 = pixels[rowDown + x]; val p8 = pixels[rowDown + xRight]
-
-                // 逐通道卷积。ARGB int 的位布局：AAAAAAAARRRRRRRRGGGGGGGGBBBBBBBB
-                // 对 A（透明度）不做卷积直接保留原值——对不透明图片它永远是 255，
-                // 对半透明图卷积 RGB 通道也足够，保 A 是最稳妥的工程选择。
-                val r = convolveChannel(kernel, p0, p1, p2, p3, p4, p5, p6, p7, p8) { it shr 16 and 0xFF }
-                val g = convolveChannel(kernel, p0, p1, p2, p3, p4, p5, p6, p7, p8) { it shr 8 and 0xFF }
-                val b = convolveChannel(kernel, p0, p1, p2, p3, p4, p5, p6, p7, p8) { it and 0xFF }
-
-                val alpha = p4 and 0xFF000000.toInt()
-                out[y * width + x] = alpha or (r shl 16) or (g shl 8) or b
+            // 快慢路径分离：x=0 / x=width-1 两个边界像素才需要 clamp，
+            // 中间 (width-2) 个像素直接 x-1 / x+1，省掉每像素两次 clamp 分支
+            if (last <= 0) {
+                // 单列图：左右都是自己
+                convolvePixel(
+                    pixels, out, outRow, rowUp, rowMid, rowDown, 0, 0, 0,
+                    k0, k1, k2, k3, k4, k5, k6, k7, k8
+                )
+                continue
             }
+            convolvePixel(
+                pixels, out, outRow, rowUp, rowMid, rowDown, 0, 1, 0,
+                k0, k1, k2, k3, k4, k5, k6, k7, k8
+            )
+            for (x in 1 until last) {
+                convolvePixel(
+                    pixels, out, outRow, rowUp, rowMid, rowDown, x - 1, x + 1, x,
+                    k0, k1, k2, k3, k4, k5, k6, k7, k8
+                )
+            }
+            convolvePixel(
+                pixels, out, outRow, rowUp, rowMid, rowDown, last - 1, last, last,
+                k0, k1, k2, k3, k4, k5, k6, k7, k8
+            )
         }
     }
 
     /**
-     * 单通道卷积：9 个邻居各取该通道分量，与对应权重相乘后求和，clamp 到 0~255。
-     * @param extract 从 ARGB int 中抽出 0~255 通道值的 lambda
+     * 单像素 3×3 卷积（内联，无 lambda / 无数组访问）。
+     * 三个通道各做一遍加权求和：ARGB int 的位布局 AAAAAAAARRRRRRRRGGGGGGGGBBBBBBBB，
+     * 对 A（透明度）不做卷积直接保留——对不透明图片它永远是 255，
+     * 对半透明图卷积 RGB 也足够，保 A 是最稳妥的工程选择。
      */
-    private inline fun convolveChannel(
-        kernel: FloatArray,
-        p0: Int, p1: Int, p2: Int, p3: Int, p4: Int, p5: Int, p6: Int, p7: Int, p8: Int,
-        extract: (Int) -> Int
-    ): Int {
-        var sum = 0f
-        sum += kernel[0] * extract(p0)
-        sum += kernel[1] * extract(p1)
-        sum += kernel[2] * extract(p2)
-        sum += kernel[3] * extract(p3)
-        sum += kernel[4] * extract(p4)
-        sum += kernel[5] * extract(p5)
-        sum += kernel[6] * extract(p6)
-        sum += kernel[7] * extract(p7)
-        sum += kernel[8] * extract(p8)
-        // 浮点转 int 会向零取整，clamp 保证不越界产生花屏
-        return sum.toInt().coerceIn(0, 255)
+    private inline fun convolvePixel(
+        pixels: IntArray, out: IntArray, outRow: Int,
+        rowUp: Int, rowMid: Int, rowDown: Int,
+        xl: Int, xr: Int, x: Int,
+        k0: Float, k1: Float, k2: Float, k3: Float, k4: Float,
+        k5: Float, k6: Float, k7: Float, k8: Float
+    ) {
+        val p0 = pixels[rowUp + xl];  val p1 = pixels[rowUp + x];  val p2 = pixels[rowUp + xr]
+        val p3 = pixels[rowMid + xl]; val p4 = pixels[rowMid + x]; val p5 = pixels[rowMid + xr]
+        val p6 = pixels[rowDown + xl]; val p7 = pixels[rowDown + x]; val p8 = pixels[rowDown + xr]
+
+        val r = (k0 * (p0 shr 16 and 0xFF) + k1 * (p1 shr 16 and 0xFF) + k2 * (p2 shr 16 and 0xFF) +
+                k3 * (p3 shr 16 and 0xFF) + k4 * (p4 shr 16 and 0xFF) + k5 * (p5 shr 16 and 0xFF) +
+                k6 * (p6 shr 16 and 0xFF) + k7 * (p7 shr 16 and 0xFF) + k8 * (p8 shr 16 and 0xFF))
+            .toInt().coerceIn(0, 255)
+        val g = (k0 * (p0 shr 8 and 0xFF) + k1 * (p1 shr 8 and 0xFF) + k2 * (p2 shr 8 and 0xFF) +
+                k3 * (p3 shr 8 and 0xFF) + k4 * (p4 shr 8 and 0xFF) + k5 * (p5 shr 8 and 0xFF) +
+                k6 * (p6 shr 8 and 0xFF) + k7 * (p7 shr 8 and 0xFF) + k8 * (p8 shr 8 and 0xFF))
+            .toInt().coerceIn(0, 255)
+        val b = (k0 * (p0 and 0xFF) + k1 * (p1 and 0xFF) + k2 * (p2 and 0xFF) +
+                k3 * (p3 and 0xFF) + k4 * (p4 and 0xFF) + k5 * (p5 and 0xFF) +
+                k6 * (p6 and 0xFF) + k7 * (p7 and 0xFF) + k8 * (p8 and 0xFF))
+            .toInt().coerceIn(0, 255)
+
+        out[outRow + x] = (p4 and 0xFF000000.toInt()) or (r shl 16) or (g shl 8) or b
     }
 
     /** 一维高斯系数（归一化，总权重为 1）：可分离两趟共用同一组抽头 */
