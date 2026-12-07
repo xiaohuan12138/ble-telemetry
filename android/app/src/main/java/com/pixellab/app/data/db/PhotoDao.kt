@@ -13,13 +13,13 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface PhotoDao {
 
-    /** 最近处理记录，新 → 旧。列表页和 P1 小组件共用 */
-    @Query("SELECT * FROM photos ORDER BY createdAt DESC")
+    /**
+     * 最近处理记录，新 → 旧。列表页和 P1 小组件共用。
+     * LIMIT 200：历史攒到几百条时，全表 Flow + DiffUtil 全量比较会让进页面明显卡顿；
+     * 列表本身就是"最近处理"，200 条足够覆盖真实使用（要翻更早的记录应上分页）。
+     */
+    @Query("SELECT * FROM photos ORDER BY createdAt DESC LIMIT 200")
     fun observeAll(): Flow<List<PhotoEntity>>
-
-    /** 按 id 取单条（详情页跳转参数就是它） */
-    @Query("SELECT * FROM photos WHERE id = :id")
-    suspend fun getById(id: Long): PhotoEntity?
 
     /** 最新一条（P1 小组件展示"最近处理"） */
     @Query("SELECT * FROM photos ORDER BY createdAt DESC LIMIT 1")
@@ -27,10 +27,6 @@ interface PhotoDao {
 
     @Insert
     suspend fun insert(photo: PhotoEntity): Long
-
-    /** 批量处理结束后一次写入多条（WorkManager 里用） */
-    @Insert
-    suspend fun insertAll(photos: List<PhotoEntity>)
 
     /** 删除记录（只删数据库行，文件由调用方决定是否一起删） */
     @Query("DELETE FROM photos WHERE id = :id")

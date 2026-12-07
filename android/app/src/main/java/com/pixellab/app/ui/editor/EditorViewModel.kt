@@ -54,7 +54,9 @@ data class EditorState(
     val savedId: Long? = null,       // 保存成功后的历史记录 id
     val canUndo: Boolean = false,    // 撤销栈非空
     /** 源图在私有目录里的路径；已落盘就复用，避免每次保存都新写一份 PNG */
-    val persistedSourcePath: String? = null
+    val persistedSourcePath: String? = null,
+    /** 保存成功且设置里开了"自动分享"→ 让 UI 弹带分享按钮的提示 */
+    val suggestShare: Boolean = false
 )
 
 class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
@@ -125,13 +127,16 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
                 maxEdge = app.settings.editMaxEdge.first()
                 ProcessEngine.loadForEdit(path, maxEdge)
             }
+            // 设置页的"默认滤镜"真正生效：进编辑页就是用户选的算法，而不是固定锐化
+            val defaultFilter = app.settings.defaultFilter.first()
             undoStack.clear()
             lastApplied = null
             // 图库/相机传进来的路径本身就在私有目录里 —— 直接记下来复用，
             // 保存时不用把同一张源图重新编码落一份新文件
             val reusable = path.takeIf { java.io.File(it).exists() }
             _state.value = EditorState(
-                source = bmp, base = bmp, current = bmp, persistedSourcePath = reusable
+                source = bmp, base = bmp, current = bmp,
+                filterKey = defaultFilter, persistedSourcePath = reusable
             )
         }
     }
@@ -379,13 +384,17 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
                 )
             )
             RecentWidgetProvider.notifyDataChanged(app)   // 让桌面小组件立刻拿到新图
-            _state.value = _state.value.copy(savedId = id, persistedSourcePath = sourcePath)
+            // "自动分享"不是静默调起分享面板（很骚扰），而是保存后给一个带分享按钮的提示
+            val autoShare = app.settings.autoShare.first()
+            _state.value = _state.value.copy(
+                savedId = id, persistedSourcePath = sourcePath, suggestShare = autoShare
+            )
         }
     }
 
     /** 保存提示展示后清掉标记，避免旋转屏幕重复弹 */
     fun clearSaved() {
-        _state.value = _state.value.copy(savedId = null)
+        _state.value = _state.value.copy(savedId = null, suggestShare = false)
     }
 
     /**

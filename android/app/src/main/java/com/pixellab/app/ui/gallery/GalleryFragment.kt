@@ -80,6 +80,8 @@ class GalleryFragment : Fragment() {
                 )
             },
             onDelete = { photo ->
+                // 缩略图缓存是静态 LruCache，删记录时要主动摘掉，否则内存一直占着
+                PhotoAdapter.evictThumbs(listOf(photo.thumbPath))
                 viewModel.delete(requireContext().applicationContext as PixelLabApp, photo)
             },
             onSelectionChanged = { count ->
@@ -94,6 +96,7 @@ class GalleryFragment : Fragment() {
         binding.btnDeleteSelected.setOnClickListener {
             val photos = adapter.selectedPhotos()
             if (photos.isEmpty()) return@setOnClickListener
+            PhotoAdapter.evictThumbs(photos.map { it.thumbPath })
             viewModel.deleteMany(requireContext().applicationContext as PixelLabApp, photos)
             adapter.clearSelection()
         }

@@ -92,6 +92,8 @@ class PhotoAdapter(
             }
             view.setImageResource(fallbackRes)
             decodePool.execute {
+                // 排队期间这一行可能已被滚走：先判一次再解码，避免"排到时全部丢弃"的白解码
+                if (view.tag != path) return@execute
                 val bmp = decodeThumb(path, com.pixellab.app.image.Transformer.THUMB_MAX_EDGE) ?: return@execute
                 thumbCache.put(path, bmp)
                 mainHandler.post {
@@ -99,6 +101,15 @@ class PhotoAdapter(
                     if (view.tag == path) view.setImageBitmap(bmp)
                 }
             }
+        }
+
+        /**
+         * 删除记录后把对应缩略图从缓存摘掉。
+         * 静态 LruCache 会一直持有 Bitmap——文件都删了还占着内存，
+         * 既不复用也不释放，长列表越用越紧。
+         */
+        fun evictThumbs(paths: Collection<String>) {
+            paths.forEach { thumbCache.remove(it) }
         }
     }
 
@@ -132,9 +143,12 @@ class PhotoAdapter(
         onSelectionChanged(0)
     }
 
-    /** 逐条 notifyItemChanged：RecyclerView 能复用/做动画，观感比整页刷平滑 */
+    /**
+     * 整表重绘：用 range 版一次声明 [0, itemCount) 全部变化。
+     * 原来逐条 notifyItemChanged 会让 200 行同时跑绑定动画，退出多选时肉眼可见地卡一下。
+     */
     private fun refreshAllRows() {
-        for (i in currentList.indices) notifyItemChanged(i)
+        if (itemCount > 0) notifyItemRangeChanged(0, itemCount)
     }
 
     private fun toggleSelect(photo: PhotoEntity) {

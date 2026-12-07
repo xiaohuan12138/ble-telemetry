@@ -214,10 +214,34 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
                     }
 
                     s.savedId?.let {
-                        Snackbar.make(binding.root, R.string.editor_saved, Snackbar.LENGTH_SHORT).show()
-                        // 保存后回图库（历史上的"编辑已完成"闭环）
                         viewModel.clearSaved()
-                        findNavController().popBackStack()
+                        // 设置里开了"自动分享"：不静默调面板，而是给一个带"分享"按钮的提示，
+                        // 用户点才生成卡片，提示消失后自动回图库
+                        if (s.suggestShare && s.base != null && s.current != null) {
+                            val shareBase = s.base
+                            val shareResult = s.current
+                            val bar = Snackbar.make(binding.root, R.string.editor_saved, Snackbar.LENGTH_LONG)
+                            bar.setAction(R.string.editor_share_action) {
+                                viewLifecycleOwner.lifecycleScope.launch {
+                                    val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                        CardGenerator.buildResultCard(
+                                            requireContext(), shareBase, shareResult, s.filterKey, s.costMs
+                                        )
+                                    } ?: return@launch
+                                    CardGenerator.share(requireContext(), file)
+                                }
+                            }
+                            bar.addCallback(object : Snackbar.Callback() {
+                                override fun onDismissed(t: Snackbar?, event: Int) {
+                                    if (isAdded && view != null) findNavController().popBackStack()
+                                }
+                            })
+                            bar.show()
+                        } else {
+                            Snackbar.make(binding.root, R.string.editor_saved, Snackbar.LENGTH_SHORT).show()
+                            // 保存后回图库（历史上的"编辑已完成"闭环）
+                            findNavController().popBackStack()
+                        }
                     }
                 }
             }

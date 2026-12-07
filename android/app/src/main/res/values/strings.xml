@@ -39,6 +39,7 @@
     <string name="editor_ocr_result">识别结果</string>
     <string name="editor_ocr_empty">没识别到文字</string>
     <string name="editor_saved">已保存到历史 ✓</string>
+    <string name="editor_share_action">分享</string>
     <string name="editor_share_ready">分享卡片已生成</string>
     <string name="editor_banner_subtitle">卷积滤镜 · 几何变换 · 离线文字识别</string>
     <string name="editor_cost_idle">未处理</string>
