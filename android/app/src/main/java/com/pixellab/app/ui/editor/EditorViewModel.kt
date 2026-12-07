@@ -12,6 +12,8 @@ import com.pixellab.app.image.RecipeStep
 import com.pixellab.app.image.Transformer
 import com.pixellab.app.widget.RecentWidgetProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,7 +52,9 @@ data class EditorState(
     val busy: Boolean = false,       // 卷积/识别进行中
     val ocrText: String? = null,     // ML Kit 识别结果
     val savedId: Long? = null,       // 保存成功后的历史记录 id
-    val canUndo: Boolean = false     // 撤销栈非空
+    val canUndo: Boolean = false,    // 撤销栈非空
+    /** 源图在私有目录里的路径；已落盘就复用，避免每次保存都新写一份 PNG */
+    val persistedSourcePath: String? = null
 )
 
 class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
@@ -78,6 +82,14 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
 
     /** 最近一次成功"应用"的参数快照（current 置 null）：同参数重复点击直接跳过，幂等零开销 */
     private var lastApplied: Snapshot? = null
+
+    /**
+     * 当前正在跑的重算任务。
+     * 连点"应用"/快速拖滑块会产生多个全图卷积并发，最后一个赢、前面的全白算；
+     * 这里保存句柄，新任务启动前 cancel 旧任务（配合 ProcessEngine.parallelSplit 的
+     * 可中断等待 + runInterruptible，取消是真正停算而不是弃结果）。
+     */
+    private var workJob: Job? = null
 
     /** 修改操作前压栈；栈满丢最旧的一步 */
     private fun pushUndo(s: EditorState) {
@@ -115,7 +127,12 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
             }
             undoStack.clear()
             lastApplied = null
-            _state.value = EditorState(source = bmp, base = bmp, current = bmp)
+            // 图库/相机传进来的路径本身就在私有目录里 —— 直接记下来复用，
+            // 保存时不用把同一张源图重新编码落一份新文件
+            val reusable = path.takeIf { java.io.File(it).exists() }
+            _state.value = EditorState(
+                source = bmp, base = bmp, current = bmp, persistedSourcePath = reusable
+            )
         }
     }
 
@@ -193,9 +210,10 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
         if (s.recipe.isEmpty()) return
         pushUndo(s)
         lastApplied = null
-        viewModelScope.launch {
+        workJob?.cancel()   // 旧的重算立即让位
+        workJob = viewModelScope.launch {
             _state.value = _state.value.copy(busy = true)
-            val (bmp, cost) = withContext(Dispatchers.Default) {
+            val (bmp, cost) = runInterruptible(Dispatchers.Default) {
                 RecipeChain.apply(base, s.recipe)
             }
             _state.value = _state.value.copy(
@@ -218,9 +236,10 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
         if (lastApplied == target && s.current != null && s.current !== s.base) return
         pushUndo(s)
         lastApplied = target
-        viewModelScope.launch {
+        workJob?.cancel()   // 拖滑块/连点：只保留最后一次重算
+        workJob = viewModelScope.launch {
             _state.value = _state.value.copy(busy = true)
-            val (bmp, cost) = withContext(Dispatchers.Default) {
+            val (bmp, cost) = runInterruptible(Dispatchers.Default) {
                 ProcessEngine.applyFilter(
                     base, s.filterKey, s.strength, s.brightness, s.contrast, s.customKernel
                 )
@@ -238,10 +257,14 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
     fun rotate() {
         val s = _state.value
         val src = s.base ?: return
+        // 几何变换是"从 base 出发"的替换型操作：上一次还没算完就再点，
+        // 两次都读同一个 base，第二次会覆盖第一次的结果，但撤销栈压了两格——
+        // 用户要按两次才回到原点。直接忽略进行中的重复请求。
+        if (workJob?.isActive == true) return
         pushUndo(s)
-        viewModelScope.launch {
+        workJob = viewModelScope.launch {
             val base = withContext(Dispatchers.Default) { ProcessEngine.rotate(src) }
-            val (bmp, cost) = withContext(Dispatchers.Default) {
+            val (bmp, cost) = runInterruptible(Dispatchers.Default) {
                 ProcessEngine.applyFilter(base, s.filterKey, s.strength, s.brightness, s.contrast, s.customKernel)
             }
             _state.value = _state.value.copy(
@@ -255,10 +278,11 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
     fun crop(ratio: String) {
         val s = _state.value
         val src = s.base ?: return
+        if (workJob?.isActive == true) return   // 同 rotate：避免并发几何变换压两格撤销栈
         pushUndo(s)
-        viewModelScope.launch {
+        workJob = viewModelScope.launch {
             val base = withContext(Dispatchers.Default) { ProcessEngine.crop(src, ratio) }
-            val (bmp, cost) = withContext(Dispatchers.Default) {
+            val (bmp, cost) = runInterruptible(Dispatchers.Default) {
                 ProcessEngine.applyFilter(base, s.filterKey, s.strength, s.brightness, s.contrast, s.customKernel)
             }
             _state.value = _state.value.copy(
@@ -328,10 +352,11 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
         val s = _state.value
         val bmp = s.current ?: return
         viewModelScope.launch {
-            val sourcePath = withContext(Dispatchers.IO) {
-                // 源图如果还没落盘（相机新拍的），先存一份
-                ProcessEngine.saveBitmap(app, s.source!!, "src")
-            }
+            // 源图已经落过盘就复用原路径——同一张图编辑 5 次不再产生 5 份副本
+            val sourcePath = s.persistedSourcePath?.takeIf { java.io.File(it).exists() }
+                ?: withContext(Dispatchers.IO) {
+                    ProcessEngine.saveBitmap(app, s.source!!, "src")
+                }
             val resultPath = withContext(Dispatchers.IO) {
                 ProcessEngine.saveBitmap(app, bmp, "result", format)
             }
@@ -354,7 +379,7 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
                 )
             )
             RecentWidgetProvider.notifyDataChanged(app)   // 让桌面小组件立刻拿到新图
-            _state.value = s.copy(savedId = id)
+            _state.value = _state.value.copy(savedId = id, persistedSourcePath = sourcePath)
         }
     }
 

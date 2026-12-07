@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.min
 
 /**
@@ -50,6 +51,8 @@ object ProcessEngine {
                 Transformer.applyExifOrientation(path, bmp, exif)
             }
         }.getOrDefault(bmp)   // EXIF 读取失败（如截图）就用原始方向，不阻塞主流程
+        // 转正产生了新位图（旋转/镜像）→ 旧图立刻回收，别等 GC（一张编辑尺寸图约 5MB）
+        if (rotated !== bmp) bmp.recycle()
         return rotated
     }
 
@@ -69,6 +72,14 @@ object ProcessEngine {
      * 列独立的（如高斯垂直趟）按列数调），分块不改变任何计算顺序，
      * 结果与串行版本逐元素一致——"不改算法语义的纯工程优化"。
      * total < 128 时调度开销反而占大头，直接串行。
+     *
+     * 失败语义（必读）：
+     *   1. 任何一个分块抛异常 → 记下第一个异常，等所有分块结束后重新抛出。
+     *      原实现异常在池线程里冒到 UncaughtExceptionHandler、latch 照常归零，
+     *      调用方以为成功，继续用半张未处理的数组输出 → 得到"半张黑图"，不崩也不报错；
+     *   2. 调用线程被中断（协程取消）→ 抛 CancellationException 立即放弃等待。
+     *      池里已经在跑的分块会自然跑完（不 interrupt，避免污染常驻线程），
+     *      但结果不再被使用。
      */
     fun parallelSplit(total: Int, worker: (start: Int, end: Int) -> Unit) {
         val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
@@ -76,12 +87,25 @@ object ProcessEngine {
         val chunk = (total + threads - 1) / threads
         val ranges = (0 until total step chunk).map { s -> s to min(s + chunk, total) }
         val latch = CountDownLatch(ranges.size)
+        val firstError = AtomicReference<Throwable?>(null)
         for ((s, e) in ranges) {
             pool.execute {
-                try { worker(s, e) } finally { latch.countDown() }
+                try {
+                    worker(s, e)
+                } catch (t: Throwable) {
+                    firstError.compareAndSet(null, t)
+                } finally {
+                    latch.countDown()
+                }
             }
         }
-        latch.await()
+        while (!latch.await(16, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            if (Thread.currentThread().isInterrupted) {
+                throw java.util.concurrent.CancellationException("图像处理被取消")
+            }
+        }
+        // 分块失败 → 让上层 catch 到，绝不产出半成品
+        firstError.get()?.let { throw it }
     }
 
     /**
