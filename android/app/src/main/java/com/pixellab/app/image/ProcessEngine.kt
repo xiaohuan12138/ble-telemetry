@@ -323,15 +323,25 @@ object ProcessEngine {
 
     /**
      * 算法横向对比模式：同一张图跑四个滤波，返回 "滤镜 key → (结果, 耗时)"。
-     * 全部在调用方给的协程上下文里跑（编辑页在 Dispatchers.Default 调用），
+     * 像素只 getPixels 一次，四个滤镜共用同一份输入数组——
+     * 原实现每个滤镜都走一遍 applyFilter（各付一次读像素 + 一张 Bitmap），4 次多余拷贝。
      * 每个滤镜独立计时——"同一输入、同一管线、只换算法"的公平对比。
      */
     fun compareFilters(
         src: Bitmap,
         keys: List<String> = FilterCatalog.compareKeys
-    ): List<Triple<String, Bitmap, Long>> = keys.map { key ->
-        val (bmp, cost) = applyFilter(src, key)
-        Triple(key, bmp, cost)
+    ): List<Triple<String, Bitmap, Long>> {
+        val w = src.width
+        val h = src.height
+        val pixels = IntArray(w * h)
+        src.getPixels(pixels, 0, w, 0, 0, w, h)
+        return keys.map { key ->
+            val t0 = SystemClock.elapsedRealtime()
+            val res = applyFilterPixels(pixels, w, h, key, 1f, 0, 0, null)
+            val bmp = Bitmap.createBitmap(res.width, res.height, Bitmap.Config.ARGB_8888)
+            bmp.setPixels(res.pixels, 0, res.width, 0, 0, res.width, res.height)
+            Triple(key, bmp, SystemClock.elapsedRealtime() - t0)
+        }
     }
 
     /** 旋转 90°（顺时针），返回新 Bitmap */
