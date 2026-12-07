@@ -95,7 +95,11 @@ object ProcessEngine {
         val ranges = (0 until total step chunk).map { s -> s to min(s + chunk, total) }
         val latch = CountDownLatch(ranges.size)
         val firstError = AtomicReference<Throwable?>(null)
-        for ((s, e) in ranges) {
+        // 除最后一段外都丢给池；最后一段由调用线程自己算——
+        // 原来 Default 协程等池、池再等 latch，峰值线程 2N，一半在空转。
+        // 调用线程干活后少一次调度、少一个阻塞等待者，墙钟时间也更短。
+        for (i in 0 until ranges.lastIndex) {
+            val (s, e) = ranges[i]
             pool.execute {
                 try {
                     worker(s, e)
@@ -105,6 +109,14 @@ object ProcessEngine {
                     latch.countDown()
                 }
             }
+        }
+        val (ls, le) = ranges.last()
+        try {
+            worker(ls, le)
+        } catch (t: Throwable) {
+            firstError.compareAndSet(null, t)
+        } finally {
+            latch.countDown()
         }
         while (!latch.await(16, java.util.concurrent.TimeUnit.MILLISECONDS)) {
             if (Thread.currentThread().isInterrupted) {
