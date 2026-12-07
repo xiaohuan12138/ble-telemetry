@@ -47,11 +47,14 @@ object FilterCatalog {
         Item("CUSTOM", "自定义核")
     )
 
-    /** key → 中文名；卷积预设走枚举 displayName，其余走本表 */
+    /**
+     * key → 中文名。
+     * 直接查 chips 表；查不到就原样返回 key——不要回退到 FilterPreset.fromName，
+     * 那个函数对未知 key 会默认返回 SHARPEN，会让卡片/历史把"Canny"写成"锐化"。
+     */
     fun displayName(key: String?): String {
         if (key == null) return "--"
-        chips.firstOrNull { it.key == key }?.let { return it.label }
-        return FilterPreset.fromName(key).displayName
+        return chips.firstOrNull { it.key == key }?.label ?: key
     }
 
     /** 算法横向对比模式的参与者（同一张图跑四个滤波，看效果和耗时差异） */
@@ -62,16 +65,31 @@ object FilterCatalog {
 
     /** 滤镜 → 色标颜色（图库列表色点，靛紫系主题 + 各滤镜一个区分色） */
     private val FILTER_COLORS = mapOf(
-        "GAUSSIAN" to 0xFF6366F1.toInt(),
-        "GRAYSCALE" to 0xFF64748B.toInt(),
         "SHARPEN" to 0xFFF59E0B.toInt(),
         "MEAN_BLUR" to 0xFF38BDF8.toInt(),
-        "EDGE" to 0xFF14B8A6.toInt(),
-        "EMBOSS" to 0xFFA78BFA.toInt(),
-        "SOBEL_V" to 0xFFEF4444.toInt(),
+        "GAUSSIAN" to 0xFF6366F1.toInt(),
         "MEDIAN" to 0xFFF97316.toInt(),
+        "EDGE" to 0xFF14B8A6.toInt(),
+        "SOBEL_V" to 0xFFEF4444.toInt(),
+        "EMBOSS" to 0xFFA78BFA.toInt(),
+        "GRAYSCALE" to 0xFF64748B.toInt(),
         "EQUALIZE" to 0xFF10B981.toInt(),
-        "OTSU" to 0xFF0EA5E9.toInt()
+        "OTSU" to 0xFF0EA5E9.toInt(),
+        // A 组高级算法：每个都给独立色，避免图库里 14 种滤镜全是同一个灰点
+        "CANNY" to 0xFFDC2626.toInt(),
+        "BILATERAL" to 0xFF8B5CF6.toInt(),
+        "CLAHE" to 0xFF059669.toInt(),
+        "OTSU_OPEN" to 0xFF0891B2.toInt(),
+        "OTSU_CLOSE" to 0xFF0D9488.toInt(),
+        "USM" to 0xFFEA580C.toInt(),
+        "HUE_ROT" to 0xFFDB2777.toInt(),
+        "SAT_BOOST" to 0xFFE11D48.toInt(),
+        "CHROMA_SHIFT" to 0xFF7C3AED.toInt(),
+        "DCT" to 0xFF475569.toInt(),
+        "NEAREST2X" to 0xFF65A30D.toInt(),
+        "BILINEAR2X" to 0xFF84CC16.toInt(),
+        "BICUBIC2X" to 0xFF22C55E.toInt(),
+        "CUSTOM" to 0xFF94A3B8.toInt()
     )
 
     /** 色标查询：未登记的滤镜回退中性灰 */

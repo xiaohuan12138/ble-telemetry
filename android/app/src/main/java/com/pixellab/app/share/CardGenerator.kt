@@ -3,15 +3,14 @@ package com.pixellab.app.share
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.core.content.FileProvider
 import com.pixellab.app.R
+import com.pixellab.app.image.FilterCatalog
 import com.pixellab.app.image.Histogram
-import com.pixellab.app.image.FilterPreset
 import com.pixellab.app.image.ProcessEngine
 import java.io.File
 
@@ -25,40 +24,26 @@ import java.io.File
  *   1. 输出物是标准 PNG 文件，独立存在于 files/share/；
  *   2. 走系统分享面板，不依赖任何第三方 SDK；
  *   3. FileProvider 白名单只暴露 share/ 目录（见 file_paths.xml）。
+ *
+ * 线程约定：buildResultCard() 是纯计算（缩放 + 直方图 + Canvas + PNG 压缩），
+ * 调用方负责放到后台线程；share() 只做 Intent，必须在主线程。
  */
 object CardGenerator {
 
     private const val CARD_W = 1080
 
-    /** 生成卡片并调起分享面板 */
-    fun shareResultCard(
+    /**
+     * 生成卡片 PNG，返回文件句柄。
+     * 内部缩放、直方图、1080×1400 绘制、PNG 编码全在一个函数里，
+     * 调用方用 withContext(Dispatchers.Default) 包起来即可，不再有"主线程生成"问题。
+     */
+    fun buildResultCard(
         context: Context,
         before: Bitmap,
         after: Bitmap,
         filterKey: String,
         costMs: Long
-    ) {
-        val file = generate(context, before, after, filterKey, costMs)
-        val uri = FileProvider.getUriForFile(
-            context, "com.pixellab.app.fileprovider", file
-        )
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, "我用像素工坊处理了一张图（${FilterPreset.fromName(filterKey).displayName}），看看效果")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)   // 授权目标 App 读这张图
-        }
-        context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_via)))
-    }
-
-    /** 生成卡片 PNG，返回文件（页面可以单独调用做"导出"） */
-    fun generate(
-        context: Context,
-        before: Bitmap,
-        after: Bitmap,
-        filterKey: String,
-        costMs: Long
-    ): File {
+    ): File? {
         // 对比图统一缩到 480 宽，保证两张并排放得下
         val thumbBefore = scale(before, 480)
         val thumbAfter = scale(after, 480)
@@ -100,8 +85,9 @@ object CardGenerator {
         paint.color = Color.parseColor("#333333")
         paint.textSize = 36f
         val baseY = imgTop + imgH + 70
+        // 滤镜名统一走 FilterCatalog：高级算法（Canny/CLAHE/DCT…）不再误显示成"锐化"
         canvas.drawText(
-            "滤镜：${FilterPreset.fromName(filterKey).displayName}   耗时：${costMs} ms",
+            "滤镜：${FilterCatalog.displayName(filterKey)}   耗时：${costMs} ms",
             pad.toFloat(), baseY.toFloat(), paint
         )
         canvas.drawText(
@@ -119,8 +105,25 @@ object CardGenerator {
 
         // 落盘到 FileProvider 白名单目录
         val file = File(ProcessEngine.shareDir(context), "card-${System.currentTimeMillis()}.png")
-        file.outputStream().use { card.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        return file
+        val ok = file.outputStream().use { card.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // 三张中间图全部回收：卡片本身、两张缩放图（若与入参同一实例则跳过）
+        card.recycle()
+        if (thumbBefore !== before) thumbBefore.recycle()
+        if (thumbAfter !== after) thumbAfter.recycle()
+        return if (ok) file else null
+    }
+
+    /** 调起系统分享面板（主线程调用） */
+    fun share(context: Context, file: File) {
+        val uri = FileProvider.getUriForFile(
+            context, "com.pixellab.app.fileprovider", file
+        )
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)   // 授权目标 App 读这张图
+        }
+        context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_via)))
     }
 
     private fun scale(src: Bitmap, width: Int): Bitmap {
@@ -133,7 +136,4 @@ object CardGenerator {
         bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
         return px
     }
-
-    /** 从路径读图（分享历史记录里的图时用） */
-    fun loadBitmap(path: String): Bitmap? = BitmapFactory.decodeFile(path)
 }

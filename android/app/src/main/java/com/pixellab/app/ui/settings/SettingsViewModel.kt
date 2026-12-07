@@ -51,8 +51,9 @@ class SettingsViewModel(private val app: PixelLabApp) : ViewModel() {
     }
 
     /**
-     * 清空历史：删 Room 全表 + 删私有目录下所有图片文件。
-     * 返回删除条数给 UI 弹确认（先查再删，两步都走 IO）。
+     * 清空历史：删 Room 全表 + 删私有目录下所有图片文件 + 清 share/ 里的导出产物。
+     * share/ 里是 PDF 报告与分享卡片，属于历史数据的衍生物，
+     * 不清的话文件只进不出（每次导出都新增一个）。
      */
     fun clearAll(onDone: (Int) -> Unit = {}) {
         viewModelScope.launch {
@@ -60,6 +61,7 @@ class SettingsViewModel(private val app: PixelLabApp) : ViewModel() {
                 val n = app.db.photoDao().count()
                 app.db.photoDao().deleteAll()
                 com.pixellab.app.image.ProcessEngine.imageDir(app).listFiles()?.forEach { it.delete() }
+                com.pixellab.app.image.ProcessEngine.shareDir(app).listFiles()?.forEach { it.delete() }
                 n
             }
             _state.value = _state.value.copy(count = 0)

@@ -66,6 +66,8 @@ class CameraFragment : Fragment() {
         // ProcessCameraProvider：框架级单例，管理相机的打开/释放
         val future = ProcessCameraProvider.getInstance(requireContext())
         future.addListener({
+            // 相机初始化是异步的，回来时页面可能已经销毁
+            if (!isAdded || _binding == null) return@addListener
             val provider = future.get()
             val preview = Preview.Builder().build().also {
                 it.setSurfaceProvider(binding.preview.surfaceProvider)
@@ -101,14 +103,18 @@ class CameraFragment : Fragment() {
             ContextCompat.getMainExecutor(requireContext()),
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(out: ImageCapture.OutputFileResults) {
+                    // 拍照是异步的：回调回来时用户可能已经返回上一页（Fragment 已 detach），
+                    // 此时 requireContext()/findNavController() 会抛 IllegalStateException
+                    if (!isAdded || view == null) return
                     // 拍完直接进编辑页，把照片路径传过去
                     findNavController().navigate(
-                        R.id.action_gallery_to_editor,
+                        R.id.action_camera_to_editor,
                         androidx.core.os.bundleOf("path" to file.absolutePath, "id" to -1L)
                     )
                 }
 
                 override fun onError(e: ImageCaptureException) {
+                    if (!isAdded) return
                     android.widget.Toast.makeText(
                         requireContext(), "拍照失败：${e.message}", android.widget.Toast.LENGTH_SHORT
                     ).show()

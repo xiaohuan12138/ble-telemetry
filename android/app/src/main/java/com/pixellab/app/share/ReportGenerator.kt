@@ -51,7 +51,15 @@ object ReportGenerator {
         contrast: Int,
         costMs: Long
     ) {
-        val file = generate(context, before, after, filterKey, strength, brightness, contrast, costMs)
+        share(context, generate(context, before, after, filterKey, strength, brightness, contrast, costMs))
+    }
+
+    /**
+     * 只负责"把已有文件分享出去"。
+     * 生成和分享拆开，调用方（编辑页）可以先 generate 再 share，
+     * 避免 sharePdfReport 内部又 generate 一次——那样每点一次导出会多一个孤儿 PDF。
+     */
+    fun share(context: Context, file: File) {
         val uri = FileProvider.getUriForFile(context, "com.pixellab.app.fileprovider", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
@@ -79,8 +87,10 @@ object ReportGenerator {
         val a480 = scale(after, 480)
         val hist = Histogram()
         val beforeStats = hist.compute(pixelsOf(b480))
-        val afterStats = hist.compute(pixelsOf(a480))
-        val rgb = hist.computeRgb(pixelsOf(a480))
+        // 同一张 after 图只取一次像素：灰度直方图和 RGB 分布用同一个数组
+        val aPx = pixelsOf(a480)
+        val afterStats = hist.compute(aPx)
+        val rgb = hist.computeRgb(aPx)
 
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).format(Date())
 
@@ -92,18 +102,23 @@ object ReportGenerator {
         c.drawText("滤镜：${FilterCatalog.displayName(filterKey)}    强度：${(strength * 100).toInt()}%", margin, y, paint(11f, grayText)); y += 18f
         c.drawText("亮度：$brightness    对比度：$contrast    处理耗时：$costMs ms（多线程分块卷积）", margin, y, paint(11f, grayText)); y += 24f
 
-        // 前后对比图（各 240pt 宽并排，等比缩放）
-        val imgW = 240f
-        val bScaled = scale(before, imgW.toInt())
-        val aScaled = scale(after, imgW.toInt())
-        val imgH = minOf(bScaled.height.toFloat(), aScaled.height.toFloat(), 240f)
+        // 前后对比图（各 240pt 宽并排，等比缩放；两张统一取较矮的高度对齐）
+        val imgW = 240
+        val hB = (b480.height * imgW / b480.width).coerceAtLeast(1)
+        val hA = (a480.height * imgW / a480.width).coerceAtLeast(1)
+        val imgH = minOf(hB, hA, 240)
+        val bScaled = Bitmap.createScaledBitmap(b480, imgW, imgH, true)
+        val aScaled = Bitmap.createScaledBitmap(a480, imgW, imgH, true)
         val leftX = margin
         val rightX = PAGE_W - margin - imgW
-        c.drawBitmap(Bitmap.createScaledBitmap(b480, imgW.toInt(), imgH.toInt(), true), leftX, y, null)
-        c.drawBitmap(Bitmap.createScaledBitmap(a480, imgW.toInt(), imgH.toInt(), true), rightX, y, null)
+        c.drawBitmap(bScaled, leftX, y, null)
+        c.drawBitmap(aScaled, rightX, y, null)
         c.drawText("处理前", leftX, y - 6f, paint(9f, beforeColor))
         c.drawText("处理后", rightX, y - 6f, paint(9f, afterColor))
         y += imgH + 26f
+        // 中间缩放图用完即回收（b480/a480 还要继续算统计，不回收）
+        if (bScaled !== b480) bScaled.recycle()
+        if (aScaled !== a480) aScaled.recycle()
 
         c.drawText("处理前 / 处理后 灰度直方图（对数刻度）", margin, y, paint(11f, indigo, bold = true)); y += 10f
         val histH = 130f
@@ -178,6 +193,9 @@ object ReportGenerator {
         val file = File(ProcessEngine.shareDir(context), "report-${System.currentTimeMillis()}.pdf")
         file.outputStream().use { doc.writeTo(it) }
         doc.close()
+        // 缩略统计图是本方法内新建的，回收掉；如果 createScaledBitmap 直接复用了入参就不动
+        if (b480 !== before) b480.recycle()
+        if (a480 !== after) a480.recycle()
         return file
     }
 

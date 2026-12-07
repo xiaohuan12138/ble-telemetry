@@ -56,5 +56,16 @@
     <fragment
         android:id="@+id/camera"
         android:name="com.pixellab.app.ui.camera.CameraFragment"
-        android:label="@string/gallery_camera" />
+        android:label="@string/gallery_camera">
+        <!-- 拍照成功直达编辑页。必须是 camera 自己的 action：
+             NavDestination.getAction() 只沿父链上行查找，
+             nav_gallery 上的 action 从 camera 出发是不可见的 -->
+        <action
+            android:id="@+id/action_camera_to_editor"
+            app:destination="@id/editor"
+            app:enterAnim="@anim/fade_in"
+            app:exitAnim="@anim/fade_out"
+            app:popEnterAnim="@anim/fade_in"
+            app:popExitAnim="@anim/fade_out" />
+    </fragment>
 </navigation>

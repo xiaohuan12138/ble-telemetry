@@ -144,10 +144,15 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
             val s = viewModel.state.value
             val source = s.base ?: return@setOnClickListener
             val result = s.current ?: return@setOnClickListener
-            Snackbar.make(binding.root, R.string.editor_share_ready, Snackbar.LENGTH_SHORT).show()
-            CardGenerator.shareResultCard(
-                requireContext(), source, result, s.filterKey, s.costMs
-            )
+            // 卡片生成 = 两次缩放 + 直方图 + 1080×1400 Canvas + PNG 压缩，中端机 200~800ms，
+            // 放主线程必掉帧；挪到 Default 池，生成完回主线程调分享面板
+            viewLifecycleOwner.lifecycleScope.launch {
+                val ready = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    CardGenerator.buildResultCard(requireContext(), source, result, s.filterKey, s.costMs)
+                } ?: return@launch
+                Snackbar.make(binding.root, R.string.editor_share_ready, Snackbar.LENGTH_SHORT).show()
+                CardGenerator.share(requireContext(), ready)
+            }
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -257,10 +262,8 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
             }
             binding.progress.visibility = View.GONE
             Snackbar.make(binding.root, R.string.pdf_ready, Snackbar.LENGTH_SHORT).show()
-            com.pixellab.app.share.ReportGenerator.sharePdfReport(
-                requireContext(), before, after,
-                s.filterKey, s.strength, s.brightness, s.contrast, s.costMs
-            )
+            // 直接分享刚生成的这一份；不要再调 sharePdfReport（它内部会重新 generate 一份孤儿文件）
+            com.pixellab.app.share.ReportGenerator.share(requireContext(), file)
         }
     }
 
