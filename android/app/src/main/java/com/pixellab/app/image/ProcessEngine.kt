@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.min
 
@@ -95,6 +96,12 @@ object ProcessEngine {
         val ranges = (0 until total step chunk).map { s -> s to min(s + chunk, total) }
         val latch = CountDownLatch(ranges.size)
         val firstError = AtomicReference<Throwable?>(null)
+        // 共享取消标志：runInterruptible 中断的是【调用线程】（协程所在线程），
+        // 池里的分块线程不会被中断——查池线程自身的 isInterrupted 永远为 false。
+        // 用一个跨线程可见的 AtomicBoolean：调用线程在等待轮询里检测到中断时置位，
+        // 池任务执行前读它——排队中尚未开跑的分块直接跳过，不再白算。
+        // （已在跑的分块不强行 interrupt，避免污染常驻线程池，跑完即弃。）
+        val cancelled = AtomicBoolean(false)
         // 除最后一段外都丢给池；最后一段由调用线程自己算——
         // 原来 Default 协程等池、池再等 latch，峰值线程 2N，一半在空转。
         // 调用线程干活后少一次调度、少一个阻塞等待者，墙钟时间也更短。
@@ -102,6 +109,7 @@ object ProcessEngine {
             val (s, e) = ranges[i]
             pool.execute {
                 try {
+                    if (cancelled.get()) return@execute   // 取消后排队的段不再白算
                     worker(s, e)
                 } catch (t: Throwable) {
                     firstError.compareAndSet(null, t)
@@ -120,6 +128,7 @@ object ProcessEngine {
         }
         while (!latch.await(16, java.util.concurrent.TimeUnit.MILLISECONDS)) {
             if (Thread.currentThread().isInterrupted) {
+                cancelled.set(true)   // 通知池里尚未开跑的分块跳过
                 throw java.util.concurrent.CancellationException("图像处理被取消")
             }
         }

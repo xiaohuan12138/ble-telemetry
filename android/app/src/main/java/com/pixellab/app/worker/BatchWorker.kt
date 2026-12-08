@@ -45,24 +45,35 @@ class BatchWorker(appContext: Context, params: WorkerParameters) :
                     val bmp = ProcessEngine.loadForEdit(path, Transformer.EDIT_MAX_EDGE)
                         ?: return@withContext false
                     val (filtered, cost) = ProcessEngine.applyFilter(bmp, filter)
-                    val resultPath = ProcessEngine.saveBitmap(applicationContext, filtered, "result")
-                    val thumbPath = ProcessEngine.saveBitmap(
-                        applicationContext, Transformer.makeThumbnail(filtered), "thumb", "jpg"
-                    )
-                    app.db.photoDao().insert(
-                        PhotoEntity(
-                            sourcePath = path,
-                            resultPath = resultPath,
-                            thumbPath = thumbPath,
-                            filterName = filter,
-                            opsJson = ProcessEngine.buildOpsJson("filter" to filter, "batch" to "true"),
-                            ocrText = null,
-                            width = filtered.width,
-                            height = filtered.height,
-                            costMs = cost,
-                            createdAt = System.currentTimeMillis()
+                    // makeThumbnail 在 scale>=1 时直接返回 src 本身，故 thumb 可能与 filtered 同引用；
+                    // 落盘后统一回收时用引用去重，避免同一 Bitmap 被 recycle 两次（虽幂等但语义清晰）。
+                    val thumb = Transformer.makeThumbnail(filtered)
+                    try {
+                        val resultPath = ProcessEngine.saveBitmap(applicationContext, filtered, "result")
+                        val thumbPath = ProcessEngine.saveBitmap(
+                            applicationContext, thumb, "thumb", "jpg"
                         )
-                    )
+                        app.db.photoDao().insert(
+                            PhotoEntity(
+                                sourcePath = path,
+                                resultPath = resultPath,
+                                thumbPath = thumbPath,
+                                filterName = filter,
+                                opsJson = ProcessEngine.buildOpsJson("filter" to filter, "batch" to "true"),
+                                ocrText = null,
+                                width = filtered.width,
+                                height = filtered.height,
+                                costMs = cost,
+                                createdAt = System.currentTimeMillis()
+                            )
+                        )
+                    } finally {
+                        // 三张像素图都已落盘（或失败），及时释放：批量处理几十张时
+                        // 不回收会累积到 OOM。同引用只回收一次。
+                        if (thumb !== filtered) thumb.recycle()
+                        filtered.recycle()
+                        bmp.recycle()
+                    }
                     true
                 }
                 if (done) ok++

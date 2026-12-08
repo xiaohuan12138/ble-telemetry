@@ -46,13 +46,14 @@ android {
     /**
      * ABI 分包：ML Kit bundled 中文模型自带 arm64-v8a / armeabi-v7a / x86 / x86_64
      * 四套 .so，不分包时单个 APK 白装 3 套用不到的架构。
-     * 只留模拟器/真机最常用的两种，安装体积能少一半以上。
+     * 覆盖三种主流架构：arm64-v8a（现代真机）、armeabi-v7a（老 32 位真机，
+     * 只留 64 位老机装不上）、x86_64（模拟器）；体积仍比 universal 小一半以上。
      */
     splits {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "x86_64")
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = false
         }
     }

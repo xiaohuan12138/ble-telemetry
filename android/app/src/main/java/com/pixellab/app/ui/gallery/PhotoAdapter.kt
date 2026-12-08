@@ -49,8 +49,14 @@ class PhotoAdapter(
         //   3. 回调前比对 ImageView.tag 是否还是当前条目的路径，防止快速滚动后
         //      "旧图贴到新条目"的错位（RecyclerView 复用的经典坑）。
 
-        /** 常驻单线程解码池：解码本身是磁盘 IO + CPU，单线程串行足够（多线程反而抢内存） */
-        private val decodePool = java.util.concurrent.Executors.newSingleThreadExecutor()
+        /**
+         * 常驻双线程解码池：单线程时快速滚动一屏 20+ 张缩略图要串行排队，
+         * 后排的图明显晚到。2 线程让 IO 与解码轻度重叠；线程数刻意压到 2 而非
+         * CPU 核数——解码吃内存带宽，开多了 OOM 风险上升、收益递减。
+         * LruCache 的 get/put 本身 synchronized，可安全并发；每张图解码到独立
+         * Bitmap 再 put，不存在共享写竞争。
+         */
+        private val decodePool = java.util.concurrent.Executors.newFixedThreadPool(2)
 
         /** 解码完成切回主线程更新 UI 用 */
         private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())

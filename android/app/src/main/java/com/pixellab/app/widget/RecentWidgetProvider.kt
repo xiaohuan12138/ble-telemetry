@@ -5,60 +5,73 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
 import android.widget.RemoteViews
 import com.pixellab.app.PixelLabApp
 import com.pixellab.app.R
+import com.pixellab.app.image.Transformer
 import com.pixellab.app.ui.MainActivity
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * P1 桌面小组件：主屏展示"最近处理的那张图"，点按打开 App。
  *
  * AppWidgetProvider 是 BroadcastReceiver 的子类，onUpdate 跑在主线程——
- * 数据库查询和图片解码必须离开主线程。这里用 runBlocking + Dispatchers.IO
- * 包住一段"短查询"：桌面小组件场景下等几百毫秒可接受，且代码量最小。
- * （应用内页面绝不允许这么写，会卡 UI——不同场景不同取舍，答辩可展开讲。）
+ * 数据库查询和图片解码都不能在主线程做。旧实现用 runBlocking 阻塞主线程等 IO，
+ * 桌面小组件广播期间会卡主屏一瞬；改成 goAsync() 告诉系统"广播会异步完成"，
+ * 用独立 scope 在 IO 线程查库 + [Transformer.decodeScaled] 限尺寸解码缩略图
+ * （缩略图本就小，限尺寸再兜一层，防止历史遗留的大图撑爆 RemoteViews），
+ * 完成后回主线程 updateAppWidget 并 finish()。
  */
 class RecentWidgetProvider : AppWidgetProvider() {
 
+    /** 广播生命周期scope：SupervisorJob 让单个 id 失败不影响其它 */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        // goAsync：拿到 PendingResult，广播可在 onUpdate 返回后继续异步执行
+        val pending = goAsync()
         val app = context.applicationContext as PixelLabApp
-        for (id in ids) {
-            val views = RemoteViews(context.packageName, R.layout.widget_recent)
-
-            // 查最新一条处理记录（阻塞式，理由见类注释）
-            val latest = runBlocking {
-                withContext(Dispatchers.IO) { app.db.photoDao().getLatest() }
-            }
-            if (latest != null) {
-                val bmp = BitmapFactory.decodeFile(latest.thumbPath)
-                if (bmp != null) {
-                    views.setViewVisibility(R.id.widgetImage, android.view.View.VISIBLE)
-                    views.setImageViewBitmap(R.id.widgetImage, bmp)
-                } else {
-                    views.setViewVisibility(R.id.widgetImage, android.view.View.GONE)
+        val mainHandler = Handler(Looper.getMainLooper())
+        scope.launch {
+            try {
+                // 所有 DB 查询 + 解码都在 IO 线程一次做完，避免逐 id 往返
+                val latest = app.db.photoDao().getLatest()
+                val bmp = latest?.let { Transformer.decodeScaled(it.thumbPath, Transformer.THUMB_MAX_EDGE) }
+                // RemoteViews 构建/更新必须在主线程（setImageViewBitmap 等会 marshall 到系统进程）
+                mainHandler.post {
+                    try {
+                        for (id in ids) {
+                            val views = RemoteViews(context.packageName, R.layout.widget_recent)
+                            if (latest != null && bmp != null) {
+                                views.setViewVisibility(R.id.widgetImage, android.view.View.VISIBLE)
+                                views.setImageViewBitmap(R.id.widgetImage, bmp)
+                                views.setTextViewText(R.id.widgetText, "最近：${latest.width}×${latest.height}")
+                            } else {
+                                views.setViewVisibility(R.id.widgetImage, android.view.View.GONE)
+                                views.setTextViewText(R.id.widgetText, context.getString(R.string.widget_empty))
+                            }
+                            // PendingIntent：点组件任意位置打开 App 主页
+                            val click = android.app.PendingIntent.getActivity(
+                                context, 0,
+                                Intent(context, MainActivity::class.java),
+                                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+                            )
+                            views.setOnClickPendingIntent(R.id.widgetImage, click)
+                            manager.updateAppWidget(id, views)
+                        }
+                    } finally {
+                        pending.finish()   // 必须 finish，否则系统认为广播一直未完成
+                    }
                 }
-                views.setTextViewText(
-                    R.id.widgetText,
-                    "最近：${latest.width}×${latest.height}"
-                )
-            } else {
-                views.setViewVisibility(R.id.widgetImage, android.view.View.GONE)
-                views.setTextViewText(R.id.widgetText, context.getString(R.string.widget_empty))
+            } catch (t: Throwable) {
+                pending.finish()
             }
-
-            // PendingIntent：点组件任意位置打开 App 主页
-            val click = android.app.PendingIntent.getActivity(
-                context, 0,
-                Intent(context, MainActivity::class.java),
-                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.widgetImage, click)
-
-            manager.updateAppWidget(id, views)
         }
     }
 

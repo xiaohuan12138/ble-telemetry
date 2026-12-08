@@ -79,7 +79,23 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
         val strength: Float,
         val brightness: Int,
         val contrast: Int
-    )
+    ) {
+        /**
+         * 手写参数比较：data class 自动生成的 equals 对 FloatArray 字段是**引用比较**，
+         * 自定义核每次都 new 一个新数组 → 内容完全相同也被判为不同，幂等判重对 CUSTOM 失效
+         * （连点两次"应用"会重复卷积、重复压栈）。这里对 customKernel 用内容比较。
+         * base/current 是 Bitmap 引用比较（同一张底图才算同一快照），与默认一致。
+         */
+        fun sameParamsAs(o: Snapshot): Boolean =
+            base === o.base &&
+                    filterKey == o.filterKey &&
+                    strength == o.strength &&
+                    brightness == o.brightness &&
+                    contrast == o.contrast &&
+                    (customKernel === o.customKernel ||
+                            (customKernel != null && o.customKernel != null &&
+                                    customKernel.contentEquals(o.customKernel)))
+    }
     private val undoStack = ArrayDeque<Snapshot>(MAX_UNDO)
 
     /** 最近一次成功"应用"的参数快照（current 置 null）：同参数重复点击直接跳过，幂等零开销 */
@@ -238,7 +254,9 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
         // 幂等判重：参数快照与上次应用完全相同且已有结果 → 直接跳过
         // （"强度 50% 连按两次"既不叠加、也不重复卷积/压栈）
         val target = Snapshot(base, null, s.filterKey, s.customKernel, s.strength, s.brightness, s.contrast)
-        if (lastApplied == target && s.current != null && s.current !== s.base) return
+        // 用 sameParamsAs 而非 ==：== 对 customKernel(FloatArray) 是引用比较，
+        // 自定义核内容相同但对象不同会被误判为"参数变了"，幂等失效。
+        if (lastApplied?.sameParamsAs(target) == true && s.current != null && s.current !== s.base) return
         pushUndo(s)
         lastApplied = target
         workJob?.cancel()   // 拖滑块/连点：只保留最后一次重算
