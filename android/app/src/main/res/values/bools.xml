@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 浅色主题下状态栏是浅色底 → 图标用深色（true 表示"浅色状态栏"） -->
+    <bool name="light_status_bar">true</bool>
+</resources>

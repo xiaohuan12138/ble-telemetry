@@ -33,6 +33,8 @@ class SettingsRepository(private val context: Context) {
          * 逗号串天然保序，写入也不需要额外的排序字段。
          */
         val PINNED_FILTERS = stringPreferencesKey("pinned_filters")
+        /** 主题模式：system / light / dark（默认跟随系统） */
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
     /** 默认滤镜名，Flow 订阅：设置页改了，编辑页自动跟着变 */
@@ -73,5 +75,13 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoShare(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_SHARE] = enabled }
+    }
+
+    /** 主题模式：system（跟随系统）/ light / dark */
+    val themeMode: Flow<String> =
+        context.dataStore.data.map { it[Keys.THEME_MODE] ?: "system" }
+
+    suspend fun setThemeMode(mode: String) {
+        context.dataStore.edit { it[Keys.THEME_MODE] = mode }
     }
 }

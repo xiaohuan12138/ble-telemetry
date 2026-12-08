@@ -34,9 +34,14 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <LinearLayout
+    <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="vertical"
         android:padding="16dp">
 
@@ -96,12 +101,47 @@
             android:layout_marginTop="16dp"
             android:text="@string/settings_auto_share" />
 
+        <!-- ═══ 外观：深色模式（跟随系统 / 强制深色）═══ -->
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/swDarkMode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_dark_mode" />
+
+        <!-- ═══ 语言：跟随系统 / 中文 / English ═══ -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/settings_language"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <Spinner
+            android:id="@+id/spinnerLanguage"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_card"
+            android:elevation="2dp" />
+
+        <Button
+            android:id="@+id/btnAbout"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="20dp"
+            android:text="@string/settings_about" />
+
         <Button
             android:id="@+id/btnClear"
             android:layout_width="match_parent"
             android:layout_height="52dp"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="20dp"
             android:text="@string/settings_clear"
             app:backgroundTint="@color/danger" />
     </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
 </LinearLayout>

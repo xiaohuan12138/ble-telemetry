@@ -16,7 +16,8 @@ data class SettingsState(
     val count: Int = 0,
     val defaultFilter: String = "SHARPEN",
     val editEdge: Int = 1280,
-    val autoShare: Boolean = false
+    val autoShare: Boolean = false,
+    val themeMode: String = "system"
 )
 
 class SettingsViewModel(private val app: PixelLabApp) : ViewModel() {
@@ -30,8 +31,9 @@ class SettingsViewModel(private val app: PixelLabApp) : ViewModel() {
             val filter = app.settings.defaultFilter.first()
             val edge = app.settings.editMaxEdge.first()
             val auto = app.settings.autoShare.first()
+            val theme = app.settings.themeMode.first()
             val count = withContext(Dispatchers.IO) { app.db.photoDao().count() }
-            _state.value = SettingsState(count, filter, edge, auto)
+            _state.value = SettingsState(count, filter, edge, auto, theme)
         }
     }
 
@@ -48,6 +50,23 @@ class SettingsViewModel(private val app: PixelLabApp) : ViewModel() {
     fun setAutoShare(on: Boolean) = viewModelScope.launch {
         app.settings.setAutoShare(on)
         _state.value = _state.value.copy(autoShare = on)
+    }
+
+    /**
+     * 主题切换：落盘 + 立即生效。
+     * setDefaultNightMode 会让所有已启动的 Activity 重建（系统行为），
+     * 所以这里不需要手动 recreate——重建时 values-night 自动接管配色。
+     */
+    fun setThemeMode(mode: String) = viewModelScope.launch {
+        app.settings.setThemeMode(mode)
+        _state.value = _state.value.copy(themeMode = mode)
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+            when (mode) {
+                "light" -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+                "dark" -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+                else -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            }
+        )
     }
 
     /**

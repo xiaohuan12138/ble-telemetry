@@ -6,7 +6,8 @@
         <item name="colorPrimaryVariant">@color/primary_variant</item>
         <item name="colorSecondary">@color/secondary</item>
         <item name="android:statusBarColor">@color/bg_page</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <!-- 状态栏图标明暗跟随主题（values / values-night 两套 bool） -->
+        <item name="android:windowLightStatusBar">@bool/light_status_bar</item>
         <item name="android:colorBackground">@color/bg_page</item>
 
         <!-- 全局控件圆角 16dp：按钮/输入框/卡片统一视觉语言 -->

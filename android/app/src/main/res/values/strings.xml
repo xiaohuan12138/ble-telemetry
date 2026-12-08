@@ -223,6 +223,29 @@
     <string name="settings_edit_edge">编辑用最长边（像素，越小越快）</string>
     <string name="settings_auto_share">保存后自动生成分享卡片</string>
     <string name="settings_clear">清空全部历史</string>
+
+    <!-- 设置：外观 / 语言 / 关于 -->
+    <string name="settings_dark_mode">深色模式</string>
+    <string name="settings_language">界面语言</string>
+    <string name="settings_about">关于 PixelLab</string>
+    <string name="lang_system">跟随系统</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_en">English</string>
+
+    <!-- 关于页 -->
+    <string name="about_title">关于</string>
+    <string name="about_back">← 返回设置</string>
+    <string name="about_app_name">PixelLab</string>
+    <string name="about_version">版本 %1$s（build %2$d）</string>
+    <string name="about_author_label">作者</string>
+    <string name="about_author">谢依诺 · 物联网 241 · 学号 202404100214</string>
+    <string name="about_course">《Android 移动终端应用开发技术》课程设计 · C 档 C1 智能图像处理</string>
+    <string name="about_tech_label">技术栈</string>
+    <string name="about_tech_body">Kotlin + 协程 · Jetpack（ViewModel / Navigation / DataStore / WorkManager）\nRoom（SQLite，显式迁移保证历史不丢）\nCameraX 拍照 · ML Kit 中文 OCR · Canvas 自绘图表与 PDF 报告\n自实现算法：高斯/中值/双边滤波、CLAHE、Canny、USM、Otsu+形态学、DCT、FFT 频域滤波、直方图匹配</string>
+    <string name="about_license">开源许可</string>
+    <string name="about_license_title">开源许可</string>
+    <string name="about_license_body">AndroidX、Material Components、Kotlin 协程：Apache License 2.0\nRoom / WorkManager / DataStore：Apache License 2.0\nML Kit（Google）：Google APIs Terms of Service\n自研图像算法与 PDF 报告生成：本课程设计原创实现，仅用于教学演示</string>
+
     <string name="settings_clear_confirm">将删除 %1$d 条历史记录及对应图片文件，不可恢复。确定？</string>
     <string name="settings_count">当前历史：%1$d 条</string>
 
