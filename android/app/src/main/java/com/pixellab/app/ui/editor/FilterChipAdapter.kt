@@ -18,7 +18,9 @@ data class FilterChip(val key: String, val label: String)
  * 卷积预设 + Convolver 专门实现 + A 组硬核算法 + 插值对比 + 自定义核。
  */
 class FilterChipAdapter(
-    private val onSelect: (FilterChip) -> Unit
+    private val onSelect: (FilterChip) -> Unit,
+    /** 长按：置顶/取消置顶到「常用」分组（用户自定义排序的入口） */
+    private val onLongPress: (FilterChip) -> Unit = {}
 ) : ListAdapter<FilterChip, FilterChipAdapter.VH>(DIFF) {
 
     companion object {
@@ -72,5 +74,9 @@ class FilterChipAdapter(
         )
         holder.label.alpha = if (selected) 1f else 0.85f
         holder.label.setOnClickListener { onSelect(chip) }
+        holder.label.setOnLongClickListener {
+            onLongPress(chip)
+            true
+        }
     }
 }

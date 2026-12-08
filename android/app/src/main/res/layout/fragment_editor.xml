@@ -219,6 +219,43 @@
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
+            <!-- 滤镜搜索 + 分类标签：24 个芯片一屏放不下，按类折叠 + 关键词直达 -->
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/tilFilterSearch"
+                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.Dense"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:hint="@string/filter_search_hint"
+                app:boxCornerRadiusBottomEnd="16dp"
+                app:boxCornerRadiusBottomStart="16dp"
+                app:boxCornerRadiusTopEnd="16dp"
+                app:boxCornerRadiusTopStart="16dp"
+                app:endIconMode="clear_text"
+                app:startIconDrawable="@drawable/ic_search">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etFilterSearch"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:textSize="13sp" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/categoryRow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/chipRow"
                 android:layout_width="match_parent"
@@ -227,6 +264,17 @@
                 android:clipToPadding="false"
                 android:orientation="horizontal"
                 app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
+            <TextView
+                android:id="@+id/tvFilterEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="@string/filter_no_result"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:visibility="gone" />
 
             <!-- ═══ 滤镜强度：lerp 混合系数，松手才重新卷积 ═══ -->
             <TextView
@@ -475,8 +523,17 @@
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="0dp"
                     android:layout_height="54dp"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:text="@string/action_export_pdf" />
+
+                <Button
+                    android:id="@+id/btnAnnotate"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="54dp"
+                    android:layout_weight="1"
+                    android:text="@string/action_annotate" />
             </LinearLayout>
 
             <!-- ═══ 风格预设：一键套用 滤镜+强度+亮度+对比 组合 ═══ -->
@@ -505,12 +562,12 @@
                     android:text="@string/action_recipe_save" />
 
                 <Button
-                    android:id="@+id/btnAnnotate"
+                    android:id="@+id/btnRecipeLib"
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="0dp"
                     android:layout_height="54dp"
                     android:layout_weight="1"
-                    android:text="@string/action_annotate" />
+                    android:text="@string/action_recipe_lib" />
             </LinearLayout>
 
             <!-- ═══ 滤镜配方链：调一步加一步，串成处理管道 ═══ -->

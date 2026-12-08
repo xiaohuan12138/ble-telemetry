@@ -10,7 +10,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -42,13 +44,26 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
         EditorViewModel.Factory(requireContext().applicationContext as PixelLabApp)
     }
     /** "自定义核"芯片不走 selectFilter，而是弹出 9 宫格输入对话框 */
-    private val chipAdapter = FilterChipAdapter { chip ->
-        if (chip.key == "CUSTOM") {
-            CustomKernelDialog().show(childFragmentManager, "kernel")
-        } else {
-            viewModel.selectFilter(chip.key)
-        }
-    }
+    private val chipAdapter = FilterChipAdapter(
+        onSelect = { chip ->
+            if (chip.key == "CUSTOM") {
+                CustomKernelDialog().show(childFragmentManager, "kernel")
+            } else {
+                viewModel.selectFilter(chip.key)
+            }
+        },
+        onLongPress = { chip -> togglePin(chip) }
+    )
+
+    // ═══ 滤镜浏览器状态：分类折叠 + 关键词 + 常用置顶 ═══
+    /** 当前分类（null = 全部） */
+    private var activeCategory: com.pixellab.app.image.FilterCatalog.Category? = null
+    /** 只看「常用」 */
+    private var pinnedOnly = false
+    /** 搜索关键词 */
+    private var filterQuery = ""
+    /** 常用滤镜（置顶顺序，来自 DataStore） */
+    private var pinnedKeys: List<String> = emptyList()
 
     /** 最近一次已展示的"处理后"位图（crossfade 判重用） */
     private var lastAfterShown: android.graphics.Bitmap? = null
@@ -65,7 +80,7 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
 
         binding.chipRow.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
         binding.chipRow.adapter = chipAdapter
-        chipAdapter.submitList(FilterChipAdapter.DEFAULT)
+        setupFilterBrowser()
 
         binding.btnApply.setOnClickListener { viewModel.applyFilter() }
         binding.btnReset.setOnClickListener { viewModel.reset() }
@@ -107,6 +122,9 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
 
         // 图片标注：文字 / 涂鸦 / 马赛克（在底图上叠加像素级修改）
         binding.btnAnnotate.setOnClickListener { showAnnotateDialog() }
+
+        // 配方库：把存过的配方再取回来用（跨图复用，闭环）
+        binding.btnRecipeLib.setOnClickListener { showRecipeLibrary() }
 
         // 滤镜强度：拖动实时显示百分比，松手才触发一次重算（避免连续卷积掉帧）
         binding.sliderStrength.addOnChangeListener { _, v, fromUser ->
@@ -395,6 +413,121 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
             .show()
     }
 
+    // ─────────── 滤镜浏览器：分类标签 / 搜索 / 长按置顶 ───────────
+
+    /** 分类标签的数据项（category=null 且 pinnedOnly=true 表示「常用」） */
+    private data class CatChip(
+        val label: String,
+        val category: com.pixellab.app.image.FilterCatalog.Category?,
+        val pinnedOnly: Boolean
+    )
+
+    private val catChips = mutableListOf<Pair<CatChip, android.widget.TextView>>()
+
+    private fun setupFilterBrowser() {
+        buildCategoryChips()
+        binding.etFilterSearch.doAfterTextChanged {
+            filterQuery = it?.toString().orEmpty()
+            refreshChipList()
+        }
+        val app = requireContext().applicationContext as PixelLabApp
+        // DataStore 里的置顶列表：改了就重排芯片条（用户自定义排序落盘）
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.settings.pinnedFilters.collect { list ->
+                    pinnedKeys = list
+                    refreshChipList()
+                }
+            }
+        }
+    }
+
+    /** 生成分类标签：全部 / 常用 / 各算法分组（只列真正有滤镜的分组） */
+    private fun buildCategoryChips() {
+        val row = binding.categoryRow
+        row.removeAllViews()
+        catChips.clear()
+        val dm = resources.displayMetrics.density
+        val present = com.pixellab.app.image.FilterCatalog.byCategory().keys
+        val entries = ArrayList<CatChip>()
+        entries.add(CatChip(getString(R.string.filter_cat_all), null, false))
+        entries.add(CatChip(getString(R.string.filter_cat_pinned), null, true))
+        com.pixellab.app.image.FilterCatalog.categoryOrder
+            .filter { it in present }
+            .forEach { entries.add(CatChip(it.label, it, false)) }
+
+        entries.forEach { c ->
+            val tv = android.widget.TextView(requireContext()).apply {
+                text = c.label
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding((14 * dm).toInt(), (6 * dm).toInt(), (14 * dm).toInt(), (6 * dm).toInt())
+                layoutParams = android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { marginEnd = (8 * dm).toInt() }
+                setOnClickListener {
+                    activeCategory = c.category
+                    pinnedOnly = c.pinnedOnly
+                    styleCategoryChips()
+                    refreshChipList()
+                }
+            }
+            row.addView(tv)
+            catChips.add(c to tv)
+        }
+        styleCategoryChips()
+    }
+
+    private fun styleCategoryChips() {
+        catChips.forEach { (c, v) ->
+            val on = c.category == activeCategory && c.pinnedOnly == pinnedOnly
+            v.setBackgroundResource(if (on) R.drawable.bg_chip_on else R.drawable.bg_chip)
+            v.setTextColor(
+                ContextCompat.getColor(
+                    requireContext(),
+                    if (on) android.R.color.white else R.color.text_secondary
+                )
+            )
+        }
+    }
+
+    /**
+     * 按「分类 + 关键词 + 置顶」重组芯片列表。
+     * 排序策略：常用（按用户置顶顺序）在前，其余保持目录顺序——
+     * 既让常用随手可点，又不会打乱算法分组的教学顺序。
+     */
+    private fun refreshChipList() {
+        val items = com.pixellab.app.image.FilterCatalog.search(filterQuery)
+            .filter { activeCategory == null || it.category == activeCategory }
+            .filter { !pinnedOnly || it.key in pinnedKeys }
+        val ordered = items.sortedBy {
+            val idx = pinnedKeys.indexOf(it.key)
+            if (idx < 0) Int.MAX_VALUE else idx
+        }
+        chipAdapter.submitList(
+            ordered.map { item ->
+                FilterChip(item.key, if (item.key in pinnedKeys) "★ ${item.label}" else item.label)
+            }
+        )
+        binding.tvFilterEmpty.visibility = if (ordered.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    /** 长按芯片：置顶 / 取消置顶 */
+    private fun togglePin(chip: FilterChip) {
+        val app = requireContext().applicationContext as PixelLabApp
+        val key = chip.key
+        val wasPinned = key in pinnedKeys
+        val name = chip.label.removePrefix("★ ").trim()
+        viewLifecycleOwner.lifecycleScope.launch {
+            app.settings.togglePinnedFilter(key)
+            Snackbar.make(
+                binding.root,
+                getString(if (wasPinned) R.string.filter_pin_off else R.string.filter_pin_on, name),
+                Snackbar.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     /**
      * 标注对话框：在底图上叠加文字/涂鸦/马赛克。
      *
@@ -506,6 +639,50 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
             if (selected) setStroke(ring, 0xFF7A7A7A.toInt())
             else setStroke(maxOf(1, ring / 3), 0x33000000)
         }
+    }
+
+    /**
+     * 配方库：列出已保存的配方，点选即载入当前配方链（之后再点「执行配方」）。
+     * 列表来自 Room Flow，删完自动变空；"清空"要二次确认——配方是用户手攒的，不能误删。
+     */
+    private fun showRecipeLibrary() {
+        val list = viewModel.recipes.value
+        if (list.isEmpty()) {
+            Snackbar.make(binding.root, R.string.recipe_lib_empty, Snackbar.LENGTH_SHORT).show()
+            return
+        }
+        val labels = list.map { r ->
+            getString(
+                R.string.recipe_steps_fmt,
+                r.name,
+                com.pixellab.app.image.RecipeChain.fromJson(r.stepsJson).size
+            )
+        }.toTypedArray()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.recipe_lib_title)
+            .setItems(labels) { _, which ->
+                val r = list[which]
+                viewModel.loadRecipe(r.stepsJson)
+                Snackbar.make(
+                    binding.root,
+                    getString(R.string.recipe_lib_loaded, r.name),
+                    Snackbar.LENGTH_SHORT
+                ).show()
+            }
+            .setNeutralButton(R.string.recipe_lib_clear) { _, _ -> confirmClearRecipes(list.size) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmClearRecipes(count: Int) {
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.recipe_lib_clear)
+            .setMessage(getString(R.string.recipe_lib_clear_confirm, count))
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                viewModel.recipes.value.forEach { viewModel.deleteRecipe(it.id) }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     override fun onDestroyView() {

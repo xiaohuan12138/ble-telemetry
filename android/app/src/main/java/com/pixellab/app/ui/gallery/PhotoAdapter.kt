@@ -29,6 +29,7 @@ import java.util.Locale
 class PhotoAdapter(
     private val onOpen: (PhotoEntity) -> Unit,
     private val onDelete: (PhotoEntity) -> Unit,
+    private val onStar: (PhotoEntity) -> Unit = {},
     private val onSelectionChanged: (Int) -> Unit = {}
 ) : ListAdapter<PhotoEntity, PhotoAdapter.VH>(DIFF) {
 
@@ -127,6 +128,7 @@ class PhotoAdapter(
         val meta: TextView = view.findViewById(R.id.tvMeta)
         val time: TextView = view.findViewById(R.id.tvTime)
         val delete: View = view.findViewById(R.id.btnDelete)
+        val star: ImageView = view.findViewById(R.id.btnStar)
     }
 
     /** 是否处于多选模式（长按进入，clearSelection 退出） */
@@ -184,6 +186,9 @@ class PhotoAdapter(
         holder.meta.text = "${photo.width}×${photo.height} · ${photo.costMs} ms"
         holder.time.text = TIME_FMT.format(Date(photo.createdAt))
 
+        // 星标：点亮 = 实心主色，未点亮 = 淡灰（用 alpha 而非换图标，省一套资源）
+        holder.star.alpha = if (photo.starred) 1f else 0.22f
+
         // 多选勾选指示：选中主色实心，未选透明描边
         if (selectionMode) {
             holder.check.visibility = View.VISIBLE
@@ -211,5 +216,6 @@ class PhotoAdapter(
             }
         }
         holder.delete.setOnClickListener { onDelete(photo) }
+        holder.star.setOnClickListener { onStar(photo) }
     }
 }

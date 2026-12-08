@@ -19,6 +19,15 @@
     <string name="gallery_cost_format">%1$d×%2$d · %3$d ms · %4$s</string>
     <string name="gallery_delete">删除这条记录</string>
 
+    <!-- 图库：搜索 / 筛选 / 收藏 -->
+    <string name="gallery_search_hint">搜索滤镜名或识别文字</string>
+    <string name="gallery_star">收藏</string>
+    <string name="gallery_filter">筛选</string>
+    <string name="gallery_filter_all">全部滤镜</string>
+    <string name="gallery_filter_title">按滤镜筛选</string>
+    <string name="gallery_no_match_title">没有匹配的记录</string>
+    <string name="gallery_no_match_hint">换个关键词，或点「筛选」恢复全部</string>
+
     <!-- 编辑页 -->
     <string name="editor_title">编辑</string>
     <string name="label_before">处理前</string>
@@ -90,6 +99,24 @@
     <string name="recipe_save_hint">给这条配方链起个名字（如：人像柔光）</string>
     <string name="recipe_saved">配方已保存：%1$s</string>
     <string name="recipe_save_empty">配方链为空，先「加入配方」攒几步再保存</string>
+
+    <!-- 滤镜搜索 / 分类 -->
+    <string name="filter_search_hint">搜索滤镜（如 canny / 双边）</string>
+    <string name="filter_cat_all">全部</string>
+    <string name="filter_cat_pinned">常用</string>
+    <string name="filter_pin_on">已置顶「%1$s」</string>
+    <string name="filter_pin_off">已取消置顶「%1$s」</string>
+    <string name="filter_pin_hint">长按芯片可置顶到「常用」</string>
+    <string name="filter_no_result">没有匹配的滤镜</string>
+
+    <!-- 配方库 -->
+    <string name="action_recipe_lib">配方库</string>
+    <string name="recipe_lib_title">配方库</string>
+    <string name="recipe_lib_empty">配方库是空的，先攒几步再「保存配方」</string>
+    <string name="recipe_lib_loaded">已载入配方：%1$s</string>
+    <string name="recipe_lib_clear">清空配方库</string>
+    <string name="recipe_lib_clear_confirm">将删除全部 %1$d 条配方，确定？</string>
+    <string name="recipe_steps_fmt">%1$s（%2$d 步）</string>
 
     <!-- 图片标注（文字 / 涂鸦 / 马赛克） -->
     <string name="action_annotate">图片标注</string>

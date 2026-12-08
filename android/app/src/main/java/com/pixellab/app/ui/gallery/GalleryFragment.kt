@@ -10,6 +10,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -84,6 +85,7 @@ class GalleryFragment : Fragment() {
                 PhotoAdapter.evictThumbs(listOf(photo.thumbPath))
                 viewModel.delete(requireContext().applicationContext as PixelLabApp, photo)
             },
+            onStar = { photo -> viewModel.toggleStar(photo) },
             onSelectionChanged = { count ->
                 binding.selectionBar.visibility =
                     if (count > 0) View.VISIBLE else View.GONE
@@ -92,6 +94,8 @@ class GalleryFragment : Fragment() {
         )
         binding.recycler.layoutManager = LinearLayoutManager(requireContext())
         binding.recycler.adapter = adapter
+
+        setupSearchBar()
 
         binding.btnDeleteSelected.setOnClickListener {
             val photos = adapter.selectedPhotos()
@@ -108,10 +112,29 @@ class GalleryFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.photos.collect { list ->
                     adapter.submitList(list)
+                    // 空态要分两种：真的没记录（引导去拍）vs 筛选后无结果（提示换条件）
+                    val filtering = viewModel.query.value.isActive
+                    binding.tvEmptyTitle.setText(
+                        if (filtering) R.string.gallery_no_match_title else R.string.gallery_empty_title
+                    )
+                    binding.tvEmptyHint.setText(
+                        if (filtering) R.string.gallery_no_match_hint else R.string.gallery_empty_hint
+                    )
                     binding.emptyState.visibility =
                         if (list.isEmpty()) View.VISIBLE else View.GONE
                     binding.recycler.visibility =
                         if (list.isEmpty()) View.GONE else View.VISIBLE
+                }
+            }
+        }
+        // 筛选条件变化时刷新按钮高亮（收藏开关是有状态的按钮，不是一次性动作）
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.query.collect { q ->
+                    styleStarButton(q.starredOnly)
+                    binding.btnFilterMenu.text = q.filter?.let {
+                        com.pixellab.app.image.FilterCatalog.displayName(it)
+                    } ?: getString(R.string.gallery_filter)
                 }
             }
         }
@@ -129,6 +152,48 @@ class GalleryFragment : Fragment() {
             if (granted) findNavController().navigate(R.id.action_gallery_to_camera)
             else requestCamera.launch(Manifest.permission.CAMERA)
         }
+    }
+
+    /** 搜索 / 收藏 / 滤镜筛选 三件套接线 */
+    private fun setupSearchBar() {
+        // 输入即搜：ViewModel 内部对"打字"做 220ms 节流，点筛选/收藏是立即生效
+        binding.etSearch.doAfterTextChanged { viewModel.setSearchText(it?.toString() ?: "") }
+        binding.btnStarFilter.setOnClickListener {
+            viewModel.setStarredOnly(!viewModel.query.value.starredOnly)
+        }
+        binding.btnFilterMenu.setOnClickListener { showFilterMenu() }
+    }
+
+    /** 收藏按钮的开关视觉：开启时实心主色，关闭时描边 */
+    private fun styleStarButton(on: Boolean) {
+        val primary = ContextCompat.getColor(requireContext(), R.color.primary)
+        val tint = android.content.res.ColorStateList.valueOf(
+            if (on) android.graphics.Color.WHITE else primary
+        )
+        binding.btnStarFilter.backgroundTintList =
+            android.content.res.ColorStateList.valueOf(
+                if (on) primary else android.graphics.Color.TRANSPARENT
+            )
+        binding.btnStarFilter.setTextColor(if (on) android.graphics.Color.WHITE else primary)
+        binding.btnStarFilter.iconTint = tint
+    }
+
+    /** 滤镜筛选菜单：选项来自库里去重后的真实滤镜名（没记录过的滤镜不出现） */
+    private fun showFilterMenu() {
+        val names = viewModel.filterNames.value
+        val labels = ArrayList<String>(names.size + 1)
+        labels.add(getString(R.string.gallery_filter_all))
+        names.forEach { labels.add(com.pixellab.app.image.FilterCatalog.displayName(it)) }
+        val current = viewModel.query.value.filter
+        val checked = if (current == null) 0 else names.indexOf(current) + 1
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.gallery_filter_title)
+            .setSingleChoiceItems(labels.toTypedArray(), checked.coerceAtLeast(0)) { dialog, which ->
+                viewModel.setFilter(if (which == 0) null else names[which - 1])
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /**

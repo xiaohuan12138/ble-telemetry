@@ -45,6 +45,14 @@ interface PhotoDao {
     @Query("UPDATE photos SET starred = :starred WHERE id = :id")
     suspend fun setStarred(id: Long, starred: Boolean)
 
+    /**
+     * 历史里出现过的滤镜名（去重）。
+     * 筛选菜单直接用它生成选项——比遍历全表在内存里 distinct 少一次拷贝，
+     * 而且只随数据变化推送（Flow）。
+     */
+    @Query("SELECT DISTINCT filterName FROM photos ORDER BY filterName ASC")
+    fun observeFilterNames(): Flow<List<String>>
+
     /** 最新一条（P1 小组件展示"最近处理"） */
     @Query("SELECT * FROM photos ORDER BY createdAt DESC LIMIT 1")
     suspend fun getLatest(): PhotoEntity?

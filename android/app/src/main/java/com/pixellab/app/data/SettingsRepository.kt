@@ -27,6 +27,12 @@ class SettingsRepository(private val context: Context) {
         val EDIT_MAX_EDGE = intPreferencesKey("edit_max_edge")
         /** 保存结果后是否自动弹出分享卡片（P4 入口开关） */
         val AUTO_SHARE = booleanPreferencesKey("auto_share")
+        /**
+         * 常用（置顶）滤镜，逗号分隔。
+         * 用 string 而不是 stringSet：Set 无序，而"置顶顺序"本身就是用户自定义的排序，
+         * 逗号串天然保序，写入也不需要额外的排序字段。
+         */
+        val PINNED_FILTERS = stringPreferencesKey("pinned_filters")
     }
 
     /** 默认滤镜名，Flow 订阅：设置页改了，编辑页自动跟着变 */
@@ -38,6 +44,24 @@ class SettingsRepository(private val context: Context) {
 
     val autoShare: Flow<Boolean> =
         context.dataStore.data.map { it[Keys.AUTO_SHARE] ?: false }
+
+    /** 常用滤镜（置顶顺序，前面的排最前） */
+    val pinnedFilters: Flow<List<String>> = context.dataStore.data.map { prefs ->
+        prefs[Keys.PINNED_FILTERS].orEmpty().split(',').filter { it.isNotBlank() }
+    }
+
+    /**
+     * 置顶 / 取消置顶：已存在则移除，不存在则追加到末尾。
+     * 读-改-写都在一次 edit 事务里，连续快速点击不会互相覆盖。
+     */
+    suspend fun togglePinnedFilter(key: String) {
+        context.dataStore.edit { prefs ->
+            val cur = prefs[Keys.PINNED_FILTERS].orEmpty()
+                .split(',').filter { it.isNotBlank() }.toMutableList()
+            if (!cur.remove(key)) cur.add(key)
+            prefs[Keys.PINNED_FILTERS] = cur.joinToString(",")
+        }
+    }
 
     suspend fun setDefaultFilter(name: String) {
         context.dataStore.edit { it[Keys.DEFAULT_FILTER] = name }

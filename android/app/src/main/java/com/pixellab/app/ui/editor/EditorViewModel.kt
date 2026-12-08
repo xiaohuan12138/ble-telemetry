@@ -16,9 +16,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.tasks.await
@@ -269,6 +271,15 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
         val steps = RecipeChain.fromJson(stepsJson)
         if (steps.isEmpty()) return
         _state.value = _state.value.copy(recipe = steps)
+    }
+
+    /** 配方库列表（编辑页「配方库」对话框用，随数据变化自动刷新） */
+    val recipes: StateFlow<List<RecipeEntity>> = app.db.recipeDao().observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** 删除一条配方 */
+    fun deleteRecipe(id: Long) {
+        viewModelScope.launch { app.db.recipeDao().deleteById(id) }
     }
 
     /**
