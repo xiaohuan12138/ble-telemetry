@@ -30,11 +30,22 @@ android/app/src/main/java/com/pixellab/app/
 
 ## 构建
 
-Android Studio 打开 `android/` 目录，minSdk 26，AGP 9.5 + Gradle 9.6。
+Android Studio 打开 `android/` 目录即可；命令行构建（minSdk 26，AGP 9.5 + Gradle 9.6）：
+
+```bash
+cd android
+./gradlew :app:assembleDebug        # Windows: gradlew.bat :app:assembleDebug
+```
+
+首次构建前需要一份 `android/local.properties` 指向本机 SDK（Android Studio 会自动生成）：
+
+```properties
+sdk.dir=/path/to/Android/sdk
+```
 
 ## 单元测试
 
-共 **71 项**，全部通过（`gradle :app:testDebugUnitTest`）：
+共 **71 项**，全部通过（`./gradlew :app:testDebugUnitTest`）：
 
 | 测试类 | 项数 | 覆盖内容 |
 |---|---|---|
