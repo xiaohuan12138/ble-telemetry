@@ -75,6 +75,22 @@
     <string name="editor_recipe_applied">配方链执行完毕：%1$d 步，共 %2$d ms</string>
     <string name="editor_recipe_chain">当前链（%1$d 步）：</string>
 
+    <!-- OCR 结果导出 -->
+    <string name="ocr_copy">复制文本</string>
+    <string name="ocr_export">导出 TXT</string>
+    <string name="ocr_copied">文字已复制到剪贴板</string>
+    <string name="ocr_exported">文字已导出为 TXT</string>
+
+    <!-- 风格预设 / 配方保存 -->
+    <string name="action_style_preset">风格预设</string>
+    <string name="action_recipe_save">保存配方</string>
+    <string name="style_preset_title">选择风格预设</string>
+    <string name="style_preset_applied">已套用风格：%1$s</string>
+    <string name="recipe_save_title">保存配方</string>
+    <string name="recipe_save_hint">给这条配方链起个名字（如：人像柔光）</string>
+    <string name="recipe_saved">配方已保存：%1$s</string>
+    <string name="recipe_save_empty">配方链为空，先「加入配方」攒几步再保存</string>
+
     <!-- 导出格式选择 -->
     <string name="export_format_title">选择导出格式</string>
     <string name="export_format_png">PNG（无损，文件大）</string>

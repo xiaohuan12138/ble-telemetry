@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.pixellab.app.PixelLabApp
 import com.pixellab.app.data.db.PhotoEntity
+import com.pixellab.app.data.db.RecipeEntity
 import com.pixellab.app.image.FilterPreset
 import com.pixellab.app.image.ProcessEngine
 import com.pixellab.app.image.RecipeChain
@@ -218,6 +219,56 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
     /** 清空整条配方链 */
     fun clearRecipe() {
         _state.value = _state.value.copy(recipe = emptyList())
+    }
+
+    /**
+     * 套用风格预设：一次性设置 滤镜+强度+亮度+对比 并重算。
+     * 与 applyFilter 的区别是"参数整体替换"而非"沿用当前参数"，
+     * 因此自己控撤销栈（压入旧状态）、自己重算，不走 applyFilter 的幂等分支。
+     */
+    fun applyStylePreset(filterKey: String, strength: Float, brightness: Int, contrast: Int) {
+        val s = _state.value
+        val base = s.base ?: return
+        pushUndo(s)
+        lastApplied = Snapshot(base, null, filterKey, null, strength, brightness, contrast)
+        _state.value = s.copy(
+            filterKey = filterKey, strength = strength,
+            brightness = brightness, contrast = contrast, recipe = emptyList()
+        )
+        workJob?.cancel()
+        workJob = viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true)
+            val (bmp, cost) = runInterruptible(Dispatchers.Default) {
+                ProcessEngine.applyFilter(base, filterKey, strength, brightness, contrast, null)
+            }
+            _state.value = _state.value.copy(current = bmp, costMs = cost, busy = false, canUndo = true)
+        }
+    }
+
+    /**
+     * 把当前配方链命名存进配方库（Room recipes 表）。
+     * 空链不保存，回调 false 让 UI 提示先攒步骤。
+     */
+    fun saveRecipe(name: String, onDone: (Boolean) -> Unit) {
+        val steps = _state.value.recipe
+        if (steps.isEmpty() || name.isBlank()) { onDone(false); return }
+        viewModelScope.launch {
+            app.db.recipeDao().insert(
+                RecipeEntity(
+                    name = name.trim(),
+                    stepsJson = RecipeChain.toJson(steps),
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+            onDone(true)
+        }
+    }
+
+    /** 载入配方库中的一条配方到当前编辑会话（替换现有配方链） */
+    fun loadRecipe(stepsJson: String) {
+        val steps = RecipeChain.fromJson(stepsJson)
+        if (steps.isEmpty()) return
+        _state.value = _state.value.copy(recipe = steps)
     }
 
     /**

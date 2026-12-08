@@ -1,9 +1,16 @@
 package com.pixellab.app.ui.editor
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.Toast
+import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -86,6 +93,16 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
             CompareDialog.newInstance(base).show(childFragmentManager, "compare")
         }
         binding.btnPdf.setOnClickListener { exportPdf() }
+
+        // OCR 结果导出：复制到剪贴板 / 导出为 TXT 并调起分享
+        binding.btnOcrCopy.setOnClickListener { copyOcrText() }
+        binding.btnOcrExport.setOnClickListener { exportOcrText() }
+
+        // 风格预设：一键套用"滤镜+强度+亮度+对比"组合
+        binding.btnStylePreset.setOnClickListener { showStylePresetDialog() }
+
+        // 保存当前配方链到配方库（命名后入库，供任意图复用）
+        binding.btnRecipeSave.setOnClickListener { showRecipeSaveDialog() }
 
         // 滤镜强度：拖动实时显示百分比，松手才触发一次重算（避免连续卷积掉帧）
         binding.sliderStrength.addOnChangeListener { _, v, fromUser ->
@@ -293,6 +310,86 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
 
     /** 滤镜显示名：统一走 FilterCatalog（芯片/徽章/历史/PDF 一处维护） */
     private fun filterDisplayName(key: String?): String = FilterCatalog.displayName(key)
+
+    /** OCR 文本复制到系统剪贴板 */
+    private fun copyOcrText() {
+        val text = viewModel.state.value.ocrText
+        if (text.isNullOrBlank()) {
+            Toast.makeText(requireContext(), R.string.editor_ocr_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("PixelLab OCR", text))
+        Toast.makeText(requireContext(), R.string.ocr_copied, Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * OCR 文本导出为 TXT：写入私有 share/ 目录后经 FileProvider 调起分享。
+     * 答辩演示"现场识别 → 一键导出 TXT"闭环；写盘/分享在主线程外完成。
+     */
+    private fun exportOcrText() {
+        val text = viewModel.state.value.ocrText
+        if (text.isNullOrBlank()) {
+            Toast.makeText(requireContext(), R.string.editor_ocr_empty, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val dir = com.pixellab.app.image.ProcessEngine.shareDir(requireContext())
+        val file = java.io.File(dir, "ocr-${System.currentTimeMillis()}.txt")
+        viewLifecycleOwner.lifecycleScope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                file.writeText(text)
+            }
+            val uri = FileProvider.getUriForFile(requireContext(), "com.pixellab.app.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            Toast.makeText(requireContext(), R.string.ocr_exported, Toast.LENGTH_SHORT).show()
+            startActivity(Intent.createChooser(intent, getString(R.string.share_via)))
+        }
+    }
+
+    /** 风格预设对话框：列出内置组合，选中即套用 */
+    private fun showStylePresetDialog() {
+        val presets = com.pixellab.app.image.StylePreset.presets
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.style_preset_title)
+            .setItems(presets.map { it.name }.toTypedArray()) { _, which ->
+                val p = presets[which]
+                viewModel.applyStylePreset(p.filterKey, p.strength, p.brightness, p.contrast)
+                Snackbar.make(
+                    binding.root,
+                    getString(R.string.style_preset_applied, p.name),
+                    Snackbar.LENGTH_SHORT
+                ).show()
+            }
+            .show()
+    }
+
+    /** 保存配方对话框：输入名称后入库 */
+    private fun showRecipeSaveDialog() {
+        if (viewModel.state.value.recipe.isEmpty()) {
+            Snackbar.make(binding.root, R.string.recipe_save_empty, Snackbar.LENGTH_SHORT).show()
+            return
+        }
+        val input = EditText(requireContext()).apply {
+            hint = getString(R.string.recipe_save_hint)
+            setSingleLine()
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.recipe_save_title)
+            .setView(input)
+            .setPositiveButton(R.string.action_recipe_save) { _, _ ->
+                val name = input.text.toString().trim().ifBlank { "配方 ${System.currentTimeMillis() % 10000}" }
+                viewModel.saveRecipe(name) { ok ->
+                    val msg = if (ok) getString(R.string.recipe_saved, name) else getString(R.string.recipe_save_empty)
+                    Snackbar.make(binding.root, msg, Snackbar.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
 
     override fun onDestroyView() {
         super.onDestroyView()
