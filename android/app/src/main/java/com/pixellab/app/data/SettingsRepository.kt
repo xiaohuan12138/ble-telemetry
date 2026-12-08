@@ -25,7 +25,7 @@ class SettingsRepository(private val context: Context) {
         val DEFAULT_FILTER = stringPreferencesKey("default_filter")
         /** 安全解码的最长边（性能与清晰度的折中，可在设置页调） */
         val EDIT_MAX_EDGE = intPreferencesKey("edit_max_edge")
-        /** 保存结果后是否自动弹出分享卡片（P4 入口开关） */
+        /** 保存结果后是否自动弹出分享卡片（分享入口开关） */
         val AUTO_SHARE = booleanPreferencesKey("auto_share")
         /**
          * 常用（置顶）滤镜，逗号分隔。

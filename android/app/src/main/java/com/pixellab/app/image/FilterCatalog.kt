@@ -4,7 +4,7 @@ package com.pixellab.app.image
  * 滤镜目录（Filter Catalog）
  *
  * 编辑页芯片条与"算法对比模式"共用的单一数据源：
- *   - chips：完整滤镜清单（卷积预设 → Convolver 专门实现 → A 组高级算法）；
+ *   - chips：完整滤镜清单（卷积预设 → Convolver 专门实现 → 高级算法）；
  *   - displayName：key → 中文名（芯片、耗时徽章、历史记录、PDF 报告统一用它）。
  *
  * 新增滤镜只需要在这里加一行 + 在 ProcessEngine.applyFilter 的 when 里接一路分支。
@@ -13,7 +13,7 @@ object FilterCatalog {
 
     /** 滤镜分类（搜索/分类标签用：解决扁平长列表过长） */
     enum class Category(val label: String) {
-        CLASSIC("经典卷积"), BASIC("基础点操作"), ADVANCED("A组高级"),
+        CLASSIC("经典卷积"), BASIC("基础点操作"), ADVANCED("高级算法"),
         FREQUENCY("频域"), INTERPOLATE("插值对比"), CUSTOM("自定义")
     }
 
@@ -34,7 +34,7 @@ object FilterCatalog {
         Item("GRAYSCALE", "灰度", Category.BASIC),
         Item("EQUALIZE", "直方图均衡", Category.BASIC),
         Item("OTSU", "自动二值化", Category.BASIC),
-        // —— A 组硬核算法 ——
+        // —— 高级算法 ——
         Item("CANNY", "Canny 边缘", Category.ADVANCED),
         Item("BILATERAL", "双边滤波", Category.ADVANCED),
         Item("CLAHE", "CLAHE 增强", Category.ADVANCED),
@@ -84,7 +84,7 @@ object FilterCatalog {
         "GRAYSCALE" to 0xFF64748B.toInt(),
         "EQUALIZE" to 0xFF10B981.toInt(),
         "OTSU" to 0xFF0EA5E9.toInt(),
-        // A 组高级算法：每个都给独立色，避免图库里 14 种滤镜全是同一个灰点
+        // 高级算法：每个都给独立色，避免图库里 14 种滤镜全是同一个灰点
         "CANNY" to 0xFFDC2626.toInt(),
         "BILATERAL" to 0xFF8B5CF6.toInt(),
         "CLAHE" to 0xFF059669.toInt(),
@@ -109,7 +109,7 @@ object FilterCatalog {
 
     // ══════ 分类 / 搜索辅助（芯片条分类折叠 + 滤镜搜索） ══════
 
-    /** 按分类分组的滤镜（芯片条按"经典/A组高级/插值/频域"折叠展示） */
+    /** 按分类分组的滤镜（芯片条按"经典/高级算法/插值/频域"折叠展示） */
     fun byCategory(): Map<Category, List<Item>> =
         chips.groupBy { it.category }
 

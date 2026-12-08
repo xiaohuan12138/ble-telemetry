@@ -21,7 +21,7 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false   // 课程项目不混淆，方便老师反查逻辑
+            isMinifyEnabled = false   // 不混淆，便于排查线上堆栈
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
@@ -101,14 +101,14 @@ dependencies {
     // ---------------- RecyclerView ----------------
     implementation("androidx.recyclerview:recyclerview:1.4.0")
 
-    // ---------------- C1 强制技术点：CameraX 拍照 ----------------
+    // ---------------- CameraX 拍照 ----------------
     // 1.4.2 稳定版：CameraX 只提供生命周期感知的相机 API，内部自己管 Camera2 状态机
     implementation("androidx.camera:camera-core:1.4.2")
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")
 
-    // ---------------- C1 强制技术点：ML Kit 文字识别（离线内置模型）----------------
+    // ---------------- ML Kit 文字识别（离线内置模型）----------------
     // bundled 版本：模型打进 APK，离线可用，模拟器也能跑（unbundled 要连 Google 服务，模拟器跑不了）
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
 

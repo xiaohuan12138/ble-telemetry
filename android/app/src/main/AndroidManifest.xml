@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- 相机：C1 拍照用。声明 required=false，无相机设备（部分模拟器）仍可安装 -->
+    <!-- 相机：拍照功能用。声明 required=false，无相机设备（部分模拟器）仍可安装 -->
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
@@ -36,7 +36,7 @@
             </intent-filter>
         </activity>
 
-        <!-- FileProvider：P4 分享卡片要把它生成的图片安全地交给微信/QQ 等外部 App -->
+        <!-- FileProvider：分享卡片要把生成的图片安全地交给微信/QQ 等外部 App -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="com.pixellab.app.fileprovider"
@@ -47,7 +47,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- P1 桌面小组件：主屏展示最近处理图 + 一键打开 -->
+        <!-- 桌面小组件：主屏展示最近处理图 + 一键打开 -->
         <receiver
             android:name=".widget.RecentWidgetProvider"
             android:exported="false">

@@ -13,7 +13,7 @@ import java.io.InputStream
  * 两个职责：
  *   1. 旋转 / 裁剪：Bitmap.createBitmap + Matrix，O(1) 级别的零拷贝描述，
  *      真正的像素搬移发生在 draw 时，比手动逐像素搬快得多。
- *   2. 大图安全加载（这直接对应评分表里的"性能优化"）：
+ *   2. 大图安全加载（内存占用的关键优化点）：
  *      手机照片动辄 4000×3000 = 1200 万像素 = 48MB 内存（ARGB_8888 每像素 4 字节），
  *      直接 BitmapFactory.decodeFile() 会瞬间吃掉一个 Activity 的内存配额甚至 OOM。
  *      正确姿势是「两次解码」：第一次只读尺寸（inJustDecodeBounds=true），
@@ -144,7 +144,7 @@ object Transformer {
     /** 从流读 EXIF（InputStream 版本，编辑页直接用） */
     fun readExif(input: InputStream): ExifInterface = ExifInterface(input)
 
-    /** 生成等比缩略图（列表页 / P1 小组件用），宽高比不变 */
+    /** 生成等比缩略图（列表页 / 桌面小组件用），宽高比不变 */
     fun makeThumbnail(src: Bitmap, maxEdge: Int = THUMB_MAX_EDGE): Bitmap {
         val scale = maxEdge.toFloat() / maxOf(src.width, src.height)
         if (scale >= 1f) return src

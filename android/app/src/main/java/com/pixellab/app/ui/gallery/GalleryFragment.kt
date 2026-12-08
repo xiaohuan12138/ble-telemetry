@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 /**
  * 图库页（起始页）：最近处理列表 + 相册选图 + 拍照入口。
  *
- * 权限降级设计（评分表要求）：
+ * 权限降级设计：
  *   - 选图走系统照片选择器（Photo Picker），Android 13+ 无需任何存储权限，
  *     12 及以下由系统代理授权，用户拒权限不影响选图；
  *   - 拍照需要 CAMERA 权限：拒绝后弹 Snackbar 提示"已降级为仅相册选图"，

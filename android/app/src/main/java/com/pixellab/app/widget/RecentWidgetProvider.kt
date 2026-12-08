@@ -19,7 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * P1 桌面小组件：主屏展示"最近处理的那张图"，点按打开 App。
+ * 桌面小组件：主屏展示"最近处理的那张图"，点按打开 App。
  *
  * AppWidgetProvider 是 BroadcastReceiver 的子类，onUpdate 跑在主线程——
  * 数据库查询和图片解码都不能在主线程做。旧实现用 runBlocking 阻塞主线程等 IO，

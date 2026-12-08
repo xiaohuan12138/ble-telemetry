@@ -16,7 +16,7 @@ import kotlin.math.min
  * 分享卡片都走同一条流水线——单一数据通路，逻辑不会在各页面各写一份。
  *
  * v2 新增：
- *  - A 组硬核算法接入（Canny/双边/CLAHE/形态学/USM/插值/颜色空间/DCT）；
+ *  - 高级算法接入（Canny/双边/CLAHE/形态学/USM/插值/颜色空间/DCT）；
  *  - 多线程分块：逐行独立的滤波（3×3 卷积/中值/双边）按行切 N 块并行，
  *    结果逐块拼回，算法语义零改动、纯工程提速；
  *  - 自定义卷积核：编辑页 9 宫格输入的核从参数传入，与预设走同一条卷积通路。
@@ -33,7 +33,7 @@ object ProcessEngine {
     /** Convolver 无状态（全部局部变量），单例复用免去每次调用的对象分配 */
     private val convolver = Convolver()
 
-    /** A 组高级算法引擎（复用同一个 convolver：USM 要调高斯、形态学要接 Otsu） */
+    /** 高级算法引擎（复用同一个 convolver：USM 要调高斯、形态学要接 Otsu） */
     private val advanced = AdvancedFilters(convolver)
 
     /** 频域滤波引擎（FFT 低通/高通 + 频谱图），无状态可单例复用 */
@@ -210,7 +210,7 @@ object ProcessEngine {
                     }
                     dst
                 }
-                // —— A 组硬核算法（AdvancedFilters）——
+                // —— 高级算法（AdvancedFilters）——
                 "CANNY" -> advanced.canny(pixels, w, h)
                 "BILATERAL" -> {
                     val dst = IntArray(pixels.size)
@@ -402,7 +402,7 @@ object ProcessEngine {
 
     /**
      * FFT 频谱图（可视化用）：幅度谱 log 压缩 + 直流搬中心，返回方形 Bitmap。
-     * 答辩时展示"低频集中中心、高频在外围"，把频域概念可视化。
+     * 用于展示"低频集中中心、高频在外围"，把频域概念可视化。
      */
     fun fftSpectrum(src: Bitmap): Bitmap {
         val w = src.width

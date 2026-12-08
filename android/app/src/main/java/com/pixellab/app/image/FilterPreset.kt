@@ -4,7 +4,7 @@ package com.pixellab.app.image
  * 滤镜预设核（Filter Presets）
  *
  * 每个预设 = 一个卷积核 + 一句"信号处理视角"的说明。
- * 核权重的设计逻辑都写在注释里，答辩时能逐个讲清楚"为什么这么设"。
+ * 核权重的设计逻辑都写在注释里，便于逐项说明"为什么这么设"。
  */
 enum class FilterPreset(
     val displayName: String,

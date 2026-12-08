@@ -21,9 +21,9 @@ import java.util.Locale
 import kotlin.math.ln
 
 /**
- * PDF 实验报告导出（Report Generator）。
+ * PDF 处理报告导出（Report Generator）。
  *
- * 答辩材料现成：处理前后对比图 + 参数 + 耗时 + 前后直方图曲线 +
+ * 报告内容：处理前后对比图 + 参数 + 耗时 + 前后直方图曲线 +
  * RGB 三通道分布 + 全套量化指标表，一键成 A4 双页 PDF。
  * 用 android.graphics.pdf.PdfDocument（框架自带，零第三方依赖），
  * 输出经 FileProvider 走系统分享/另存。
@@ -204,7 +204,7 @@ object ReportGenerator {
     /** 页眉：标题 + 时间戳，返回正文起始 y */
     private fun drawHeader(c: Canvas, time: String): Float {
         var y = margin + 20f
-        c.drawText("PixelLab 图像处理实验报告", margin, y, paint(18f, indigo, bold = true))
+        c.drawText("PixelLab 图像处理报告", margin, y, paint(18f, indigo, bold = true))
         y += 18f
         c.drawText("生成时间：$time", margin, y, paint(9f, grayText))
         y += 26f

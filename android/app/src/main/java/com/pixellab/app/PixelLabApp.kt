@@ -11,7 +11,7 @@ import kotlinx.coroutines.runBlocking
  * Application 入口：持有全 App 级的单例依赖。
  *
  * 项目规模小，不引 Hilt/Dagger，用"App 里存单例 + ViewModel 拿 Application 转型"
- * 的手工依赖注入——依赖关系一目了然，答辩时也更好解释"这些东西在哪创建的"。
+ * 的手工依赖注入——依赖关系一目了然，也便于说明"这些东西在哪创建的"。
  */
 class PixelLabApp : Application() {
 

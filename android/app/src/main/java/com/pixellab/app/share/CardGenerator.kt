@@ -15,9 +15,9 @@ import com.pixellab.app.image.ProcessEngine
 import java.io.File
 
 /**
- * P4 伴生模块：分享 / 导出卡片。
+ * 分享 / 导出卡片。
  *
- * 功能：把"处理前 + 处理后 + 参数 + 量化指标 + 学号水印"拼成一张
+ * 功能：把"处理前 + 处理后 + 参数 + 量化指标 + 水印"拼成一张
  * 1080 宽的 PNG 卡片，通过 FileProvider + ACTION_SEND 分享到微信/QQ 等。
  *
  * 为什么这是独立可验收的伴生单元：
@@ -95,7 +95,7 @@ object CardGenerator {
             pad.toFloat(), (baseY + 60).toFloat(), paint
         )
 
-        // 学号姓名水印（查重要求，必须可见）
+        // 水印：标识图片来源，需清晰可见
         paint.color = Color.parseColor("#9E9E9E")
         paint.textSize = 30f
         canvas.drawText(

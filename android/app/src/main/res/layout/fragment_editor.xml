@@ -502,7 +502,7 @@
                     app:tint="#FFFFFFFF" />
             </LinearLayout>
 
-            <!-- ═══ 分析工具行：算法横向对比 + PDF 实验报告导出 ═══ -->
+            <!-- ═══ 分析工具行：算法横向对比 + PDF 处理报告导出 ═══ -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

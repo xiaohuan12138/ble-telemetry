@@ -257,13 +257,13 @@
     <string name="about_app_name">PixelLab</string>
     <string name="about_version">版本 %1$s（build %2$d）</string>
     <string name="about_author_label">作者</string>
-    <string name="about_author">谢依诺 · 物联网 241 · 学号 202404100214</string>
-    <string name="about_course">《Android 移动终端应用开发技术》课程设计 · C 档 C1 智能图像处理</string>
+    <string name="about_author">PixelLab Team</string>
+    <string name="about_intro">本地图像处理工具 · 卷积滤镜 / 批量处理 / 离线文字识别</string>
     <string name="about_tech_label">技术栈</string>
     <string name="about_tech_body">Kotlin + 协程 · Jetpack（ViewModel / Navigation / DataStore / WorkManager）\nRoom（SQLite，显式迁移保证历史不丢）\nCameraX 拍照 · ML Kit 中文 OCR · Canvas 自绘图表与 PDF 报告\n自实现算法：高斯/中值/双边滤波、CLAHE、Canny、USM、Otsu+形态学、DCT、FFT 频域滤波、直方图匹配</string>
     <string name="about_license">开源许可</string>
     <string name="about_license_title">开源许可</string>
-    <string name="about_license_body">AndroidX、Material Components、Kotlin 协程：Apache License 2.0\nRoom / WorkManager / DataStore：Apache License 2.0\nML Kit（Google）：Google APIs Terms of Service\n自研图像算法与 PDF 报告生成：本课程设计原创实现，仅用于教学演示</string>
+    <string name="about_license_body">AndroidX、Material Components、Kotlin 协程：Apache License 2.0\nRoom / WorkManager / DataStore：Apache License 2.0\nML Kit（Google）：Google APIs Terms of Service\n自研图像算法与 PDF 报告生成：本项目原创实现</string>
 
     <string name="settings_clear_confirm">将删除 %1$d 条历史记录及对应图片文件，不可恢复。确定？</string>
     <string name="settings_count">当前历史：%1$d 条</string>
@@ -271,7 +271,7 @@
     <!-- 小组件 / 分享 -->
     <string name="widget_empty">还没处理过图片</string>
     <string name="widget_open">点按打开像素工坊</string>
-    <string name="card_watermark">学号 202404100214 · 谢依诺</string>
+    <string name="card_watermark">PixelLab</string>
     <string name="card_title">PixelLab 处理报告</string>
     <string name="share_via">分享处理卡片</string>
 </resources>

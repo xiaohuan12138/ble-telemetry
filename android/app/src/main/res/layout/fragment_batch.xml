@@ -121,7 +121,7 @@
             android:max="100"
             android:visibility="gone" />
 
-        <!-- 批量结束后：一键导出整批 PDF 实验报告 -->
+        <!-- 批量结束后：一键导出整批 PDF 处理报告 -->
         <Button
             android:id="@+id/btnBatchReport"
             style="?attr/materialButtonOutlinedStyle"

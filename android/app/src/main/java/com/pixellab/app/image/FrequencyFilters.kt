@@ -85,7 +85,7 @@ class FrequencyFilters {
 
     /**
      * 频谱图：把幅度谱 log 压缩后转成灰度图，直流搬中心。
-     * 用于可视化"频域里低频集中在中心、高频在外围"——答辩时展示很有说服力。
+     * 用于可视化"频域里低频集中在中心、高频在外围"——可视化效果直观。
      */
     fun spectrum(pixels: IntArray, width: Int, height: Int): IntArray {
         val n = nearestPowerOfTwo(minOf(width, height)).coerceAtLeast(8)

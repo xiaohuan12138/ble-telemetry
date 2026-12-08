@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * 高级滤波引擎（Advanced Filters）—— A 组"硬核算法"集合。
+ * 高级滤波引擎（Advanced Filters）—— 高级算法集合。
  *
  * 相比 [Convolver] 的"单算子"，这里把完整算法链做深，全部手写、零第三方图像库：
  *

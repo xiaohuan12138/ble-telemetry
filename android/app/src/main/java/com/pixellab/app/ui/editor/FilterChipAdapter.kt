@@ -15,7 +15,7 @@ data class FilterChip(val key: String, val label: String)
 
 /**
  * 滤镜选择芯片条。清单统一来自 [FilterCatalog]（单一数据源）：
- * 卷积预设 + Convolver 专门实现 + A 组硬核算法 + 插值对比 + 自定义核。
+ * 卷积预设 + Convolver 专门实现 + 高级算法 + 插值对比 + 自定义核。
  */
 class FilterChipAdapter(
     private val onSelect: (FilterChip) -> Unit,

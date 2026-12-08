@@ -541,7 +541,7 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
     }
 
     /**
-     * 保存：结果图 + 缩略图落盘 → 写 Room → 通知 P1 小组件刷新。
+     * 保存：结果图 + 缩略图落盘 → 写 Room → 通知桌面小组件刷新。
      * @param format 结果图导出格式 "png"/"jpg"/"webp"（保存前由格式对话框选定）；
      *               源图与缩略图固定 PNG/JPEG——源图要无损基准，缩略图只要小。
      * photoId >= 0 表示"在已有记录上继续编辑"，这里统一新增一条记录

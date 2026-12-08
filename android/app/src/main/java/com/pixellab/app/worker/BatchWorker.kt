@@ -14,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 批量处理 Worker（C1 强制点：批量处理 + WorkManager 后台任务）
+ * 批量处理 Worker（WorkManager 后台任务队列）
  *
  * 为什么用 WorkManager 而不是直接开协程：
  *   1. 用户中途退出页面/杀进程，任务链仍会在进程活着时继续跑；

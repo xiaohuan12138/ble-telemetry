@@ -13,7 +13,7 @@ import com.pixellab.app.databinding.FragmentAboutBinding
  * 关于页：版本号 / 作者 / 技术栈 / 开源许可。
  *
  * 版本号从 PackageManager 读，不从代码里写死——改 build.gradle 的 versionName
- * 这里自动跟着变，避免"界面写 1.0.0、安装包是 1.0.1"那种答辩现场对不上的尴尬。
+ * 这里自动跟着变，避免"界面写 1.0.0、安装包是 1.0.1"那种版本对不上的尴尬。
  */
 class AboutFragment : Fragment() {
 

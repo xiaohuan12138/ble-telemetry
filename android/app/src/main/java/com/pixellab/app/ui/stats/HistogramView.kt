@@ -14,7 +14,7 @@ import com.pixellab.app.image.Histogram
 import kotlin.math.ln
 
 /**
- * 灰度 / RGB 直方图自定义 View v4（C1「自定义 View」要求 + 性能展示）。
+ * 灰度 / RGB 直方图自定义 View v4（自定义 View + 性能展示）。
  *
  * v4 修复（统计图表显示问题）：
  *   1. v3 用「折线 + 面积填充」画直方图，遇到二值图 / 稀疏分布时只有 0 与 255

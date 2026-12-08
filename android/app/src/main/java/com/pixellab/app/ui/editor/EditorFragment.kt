@@ -199,7 +199,7 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
             ).show(childFragmentManager, "viewer_before")
         }
 
-        // P4：用"处理前 + 处理后 + 参数"生成对比卡片并调起系统分享
+        // 用"处理前 + 处理后 + 参数"生成对比卡片并调起系统分享
         binding.btnShare.setOnClickListener {
             val s = viewModel.state.value
             val source = s.base ?: return@setOnClickListener
@@ -329,7 +329,7 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
     }
 
     /**
-     * 导出 PDF 实验报告：处理前后对比图 + 参数 + 耗时 + 直方图 + 全套指标一键成文。
+     * 导出 PDF 处理报告：处理前后对比图 + 参数 + 耗时 + 直方图 + 全套指标一键成文。
      * 统计和 PDF 绘制都在 IO/Default 池跑，主线程只收文件句柄调起分享。
      */
     private fun exportPdf() {
@@ -368,7 +368,7 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
 
     /**
      * OCR 文本导出为 TXT：写入私有 share/ 目录后经 FileProvider 调起分享。
-     * 答辩演示"现场识别 → 一键导出 TXT"闭环；写盘/分享在主线程外完成。
+     * 演示"现场识别 → 一键导出 TXT"闭环；写盘/分享在主线程外完成。
      */
     private fun exportOcrText() {
         val text = viewModel.state.value.ocrText
@@ -515,7 +515,7 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
     /**
      * 按「分类 + 关键词 + 置顶」重组芯片列表。
      * 排序策略：常用（按用户置顶顺序）在前，其余保持目录顺序——
-     * 既让常用随手可点，又不会打乱算法分组的教学顺序。
+     * 既让常用随手可点，又不会打乱算法分组的组织顺序。
      */
     private fun refreshChipList() {
         val items = com.pixellab.app.image.FilterCatalog.search(filterQuery)

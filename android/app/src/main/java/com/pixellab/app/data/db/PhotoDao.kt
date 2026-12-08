@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.Flow
 interface PhotoDao {
 
     /**
-     * 最近处理记录，新 → 旧。列表页和 P1 小组件共用。
+     * 最近处理记录，新 → 旧。列表页和桌面小组件共用。
      * LIMIT 200：历史攒到几百条时，全表 Flow + DiffUtil 全量比较会让进页面明显卡顿；
      * 列表本身就是"最近处理"，200 条足够覆盖真实使用（要翻更早的记录应上分页）。
      */
@@ -53,7 +53,7 @@ interface PhotoDao {
     @Query("SELECT DISTINCT filterName FROM photos ORDER BY filterName ASC")
     fun observeFilterNames(): Flow<List<String>>
 
-    /** 最新一条（P1 小组件展示"最近处理"） */
+    /** 最新一条（桌面小组件展示"最近处理"） */
     @Query("SELECT * FROM photos ORDER BY createdAt DESC LIMIT 1")
     suspend fun getLatest(): PhotoEntity?
 

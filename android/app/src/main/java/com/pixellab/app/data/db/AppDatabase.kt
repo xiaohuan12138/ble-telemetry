@@ -16,7 +16,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * 版本演进：
  *  - v1 → v2：photos 表加 starred（收藏）/ recipeJson（配方链）两列，新增 recipes 配方库表。
  *    这里写了显式 [MIGRATION_1_2] 保住用户历史记录——正式产品绝不能靠清库升级。
- *    同时保留 fallbackToDestructiveMigration 作为"迁移异常时的安全网"（仅课程项目取舍）。
+ *    同时保留 fallbackToDestructiveMigration 作为"迁移异常时的安全网"（单机应用的取舍）。
  */
 @Database(
     entities = [PhotoEntity::class, RecipeEntity::class],
