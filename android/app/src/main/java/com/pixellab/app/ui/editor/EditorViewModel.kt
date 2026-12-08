@@ -268,13 +268,14 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
         if (workJob?.isActive == true) return
         pushUndo(s)
         workJob = viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true)   // 与 applyFilter 一致：几何变换+重算期间显示进度
             val base = withContext(Dispatchers.Default) { ProcessEngine.rotate(src) }
             val (bmp, cost) = runInterruptible(Dispatchers.Default) {
                 ProcessEngine.applyFilter(base, s.filterKey, s.strength, s.brightness, s.contrast, s.customKernel)
             }
             _state.value = _state.value.copy(
                 base = base, current = bmp, costMs = cost,
-                ocrText = null, canUndo = true
+                busy = false, ocrText = null, canUndo = true
             )
         }
     }
@@ -286,13 +287,14 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
         if (workJob?.isActive == true) return   // 同 rotate：避免并发几何变换压两格撤销栈
         pushUndo(s)
         workJob = viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true)   // 与 rotate/applyFilter 一致：计算期间显示进度
             val base = withContext(Dispatchers.Default) { ProcessEngine.crop(src, ratio) }
             val (bmp, cost) = runInterruptible(Dispatchers.Default) {
                 ProcessEngine.applyFilter(base, s.filterKey, s.strength, s.brightness, s.contrast, s.customKernel)
             }
             _state.value = _state.value.copy(
                 base = base, current = bmp, costMs = cost,
-                ocrText = null, canUndo = true
+                busy = false, ocrText = null, canUndo = true
             )
         }
     }

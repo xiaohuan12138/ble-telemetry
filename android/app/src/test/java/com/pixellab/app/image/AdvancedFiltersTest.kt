@@ -153,6 +153,48 @@ class AdvancedFiltersTest {
     }
 
     @Test
+    fun `双线性插值不再退化为最近邻_产生中间灰度级`() {
+        // 2×2 图：左上黑、其余白。4× 放大后双线性应在黑白之间插值出中间灰度；
+        // 旧 bug（wx=if(sx0==fx.toInt())0f）权重恒 0 → 退化成最近邻，输出只有 0/255 两级。
+        val src = intArrayOf(gray(0), gray(255), gray(255), gray(255))
+        val (out, nw, nh) = advanced.resize(src, 2, 2, 4, AdvancedFilters.Resample.BILINEAR)
+        val levels = out.map { g(it) }.distinct()
+        assertTrue("双线性应产生多个中间灰度级，实际只有 $levels", levels.size >= 3)
+        // (4,4) 处四邻 0/255/255/255、权重各 0.5 → 约 191，落在中间区间而非纯黑/纯白
+        val mid = g(out[4 * nw + 4])
+        assertTrue("中心采样点应是中间灰度，实际 $mid", mid in 120..230)
+    }
+
+    @Test
+    fun `双线性插值对负数坐标用floor而非向零截断`() {
+        // 输出第 0 行 fy=-0.5：toInt() 向零截断成 0（错），floor 得 -1（对）。
+        // 用一张竖直黑白阶跃图，放大后第 0 行不应与源第 0 行完全相同（否则说明截断错误导致取样错位）。
+        val w = 4; val h = 4
+        val src = IntArray(w * h) { i -> gray(if (i % w < 2) 0 else 255) }
+        val (out, nw, _) = advanced.resize(src, w, h, 2, AdvancedFilters.Resample.BILINEAR)
+        // 第 0 行应包含插值出的中间灰度（黑白交界处），不是只有 0/255
+        val row0 = (0 until nw).map { g(out[0 * nw + it]) }.distinct()
+        assertTrue("第 0 行应含中间灰度（floor 正确取样），实际 $row0", row0.size >= 3)
+    }
+
+    @Test
+    fun `CLAHE块间插值不再退化_接缝列混入左tile映射`() {
+        // tiles=2：左 tile 灰度仅 {40,60}（映射 40→0、60→255），
+        // 右 tile 灰度仅 {60,80}（映射 60→0、80→255）。共享灰度 60 在两侧映射相反。
+        // 旧 bug（wx=if(tx0==x0)1f）权重恒 1 → 接缝列只取右 tile → 60 映射成 0；
+        // 修复后接缝混入左 tile → 60 应映射成明显 > 0 的中间值。
+        val w = 64; val h = 32
+        val src = IntArray(w * h) { i ->
+            val x = i % w
+            gray(if (x < w / 2) 40 + (x % 2) * 20 else 60 + (x % 2) * 20)
+        }
+        val out = advanced.clahe(src, w, h, tiles = 2)
+        val seam = w / 2
+        val maxSeam = (0 until h).maxOf { g(out[it * w + seam]) }
+        assertTrue("接缝列应混入左 tile 映射，最大灰度 $maxSeam 应明显 > 0", maxSeam > 30)
+    }
+
+    @Test
     fun `双三次插值在均匀图内部仍是均匀值`() {
         // 16 邻居权重和为 1（Catmull-Rom 归一性）：均匀图内部输出精确等于输入值。
         // 只验证内部：输出最外圈 1 像素因 clamp 复制边界 + toInt 截断不对称，

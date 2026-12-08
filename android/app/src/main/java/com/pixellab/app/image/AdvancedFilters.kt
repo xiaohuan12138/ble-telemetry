@@ -3,6 +3,7 @@ package com.pixellab.app.image
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.PI
@@ -306,12 +307,15 @@ class AdvancedFilters(private val convolver: Convolver) {
                     // 像素在 tile 坐标系里的"浮点 tile 位置"，-0.5 让插值以 tile 中心对称
                     val fx = x.toFloat() / tw - 0.5f
                     val fy = y.toFloat() / th - 0.5f
-                    val tx0 = fx.toInt(); val ty0 = fy.toInt()
-                    val dxf = fx - tx0; val dyf = fy - ty0
+                    // 同 resize：floor 取 tile 下界，权重取真实小数部分；clamp 只作用于 LUT 索引。
+                    // 旧写法 wx = if (tx0 == x0) 1f else dxf 在正常区间内 tx0==x0 恒成立 →
+                    // 权重恒为 1，四张表里只有右下角那张生效，块间过渡完全失效。
+                    // 边界处 tx0 越界 → x0/x1 clamp 到同一 tile，权重再大也只取同一张表，
+                    // 自然退化到边缘 tile，无需 if 特判。
+                    val tx0 = floor(fx).toInt(); val ty0 = floor(fy).toInt()
+                    val wx = fx - tx0; val wy = fy - ty0
                     val x0 = tx0.coerceIn(0, tiles - 1); val x1 = (tx0 + 1).coerceIn(0, tiles - 1)
                     val y0 = ty0.coerceIn(0, tiles - 1); val y1 = (ty0 + 1).coerceIn(0, tiles - 1)
-                    val wx = if (tx0 == x0) 1f else dxf          // 贴边时权重退化为 1
-                    val wy = if (ty0 == y0) 1f else dyf
                     val gy = gray[y * width + x]
                     // 双线性混合四张表的同级输出
                     val v00 = luts[y0 * tiles + x0][gy].toFloat()
@@ -468,14 +472,19 @@ class AdvancedFilters(private val convolver: Convolver) {
             }
             Resample.BILINEAR -> for (y in 0 until nh) {
                 val fy = y / scale.toFloat() - 0.5f       // -0.5 让采样点对齐像素中心
-                val sy0 = fy.toInt().coerceIn(0, height - 1)
-                val sy1 = (sy0 + 1).coerceIn(0, height - 1)
-                val wy = if (sy0 == fy.toInt()) 0f else fy - sy0
+                // floor 而非 toInt()：toInt 对负数向 0 截断（y=0 时 fy=-0.5 会被截成 0），
+                // floor(-0.5)=-1 才是正确的网格下界；小数权重必须用未 clamp 的坐标算，
+                // clamp 只用于取像素索引——否则 sy0==fy.toInt() 恒成立、权重恒 0，退化成最近邻。
+                val iy = floor(fy).toInt()
+                val wy = fy - iy
+                val sy0 = iy.coerceIn(0, height - 1)
+                val sy1 = (iy + 1).coerceIn(0, height - 1)
                 for (x in 0 until nw) {
                     val fx = x / scale.toFloat() - 0.5f
-                    val sx0 = fx.toInt().coerceIn(0, width - 1)
-                    val sx1 = (sx0 + 1).coerceIn(0, width - 1)
-                    val wx = if (sx0 == fx.toInt()) 0f else fx - sx0
+                    val ix = floor(fx).toInt()
+                    val wx = fx - ix
+                    val sx0 = ix.coerceIn(0, width - 1)
+                    val sx1 = (ix + 1).coerceIn(0, width - 1)
                     out[y * nw + x] = bilinearSample(pixels, width, sx0, sx1, sy0, sy1, wx, wy)
                 }
             }
