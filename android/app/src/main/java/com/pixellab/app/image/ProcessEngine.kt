@@ -36,6 +36,12 @@ object ProcessEngine {
     /** A 组高级算法引擎（复用同一个 convolver：USM 要调高斯、形态学要接 Otsu） */
     private val advanced = AdvancedFilters(convolver)
 
+    /** 频域滤波引擎（FFT 低通/高通 + 频谱图），无状态可单例复用 */
+    private val frequency = FrequencyFilters()
+
+    /** 直方图引擎（直方图匹配风格迁移用，复用其 CDF 计算） */
+    private val histogram = Histogram()
+
     /** 图片私有目录：files/pixellab/。卸载 App 自动清理，无需存储权限 */
     fun imageDir(context: Context): File =
         File(context.filesDir, "pixellab").apply { mkdirs() }
@@ -231,6 +237,9 @@ object ProcessEngine {
                 "SAT_BOOST" -> advanced.adjustSaturation(pixels, 1.5f)
                 "CHROMA_SHIFT" -> advanced.shiftChroma(pixels, dCb = 25, dCr = -18)
                 "DCT" -> advanced.dctCompress(pixels, w, h, quality = 30)
+                // —— 频域滤波（FFT 低通/高通，cutoffRatio 固定 0.25 作演示默认）——
+                "FFT_LOW" -> frequency.filter(pixels, w, h, FrequencyFilters.Mode.LOW_PASS, 0.25f)
+                "FFT_HIGH" -> frequency.filter(pixels, w, h, FrequencyFilters.Mode.HIGH_PASS, 0.25f)
                 // —— 插值对比：输出尺寸变 2×（三套插值同一张图放大看锯齿）——
                 "NEAREST2X" -> {
                     val (px2, nw, nh) = advanced.resize(pixels, w, h, 2, AdvancedFilters.Resample.NEAREST)
@@ -370,6 +379,41 @@ object ProcessEngine {
 
     /** 按比例字符串裁剪（"1:1"/"4:3"/"16:9"） */
     fun crop(src: Bitmap, ratio: String): Bitmap = Transformer.cropToRatio(src, ratio)
+
+    /**
+     * 直方图匹配（风格迁移）：把 src 的色调分布迁移到 ref 的形状。
+     * 两图独立操作，无法放进单图 filterKey 管线；同样遵守"一次 getPixels"原则。
+     * @return 迁移结果 + 耗时
+     */
+    fun matchHistogram(src: Bitmap, ref: Bitmap): Pair<Bitmap, Long> {
+        val t0 = SystemClock.elapsedRealtime()
+        val w = src.width
+        val h = src.height
+        val srcPx = IntArray(w * h).also { src.getPixels(it, 0, w, 0, 0, w, h) }
+        // 参考图缩到同尺寸采样即可（只取分布），直接读原图灰度
+        val rw = ref.width
+        val rh = ref.height
+        val refPx = IntArray(rw * rh).also { ref.getPixels(it, 0, rw, 0, 0, rw, rh) }
+        val out = histogram.matchHistogram(srcPx, refPx)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        bmp.setPixels(out, 0, w, 0, 0, w, h)
+        return bmp to (SystemClock.elapsedRealtime() - t0)
+    }
+
+    /**
+     * FFT 频谱图（可视化用）：幅度谱 log 压缩 + 直流搬中心，返回方形 Bitmap。
+     * 答辩时展示"低频集中中心、高频在外围"，把频域概念可视化。
+     */
+    fun fftSpectrum(src: Bitmap): Bitmap {
+        val w = src.width
+        val h = src.height
+        val px = IntArray(w * h).also { src.getPixels(it, 0, w, 0, 0, w, h) }
+        val n = frequency.spectrumSize(w, h)
+        val spec = frequency.spectrum(px, w, h)
+        val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
+        bmp.setPixels(spec, 0, n, 0, 0, n, n)
+        return bmp
+    }
 
     /**
      * 保存 Bitmap 到私有目录，返回绝对路径。

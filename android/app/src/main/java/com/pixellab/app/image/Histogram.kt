@@ -114,6 +114,74 @@ class Histogram {
         )
     }
 
+    /**
+     * 归一化累积分布函数（CDF）：cdf[i] = 灰度 ≤ i 的像素占比 ∈ [0,1]。
+     * 直方图匹配（风格迁移）的核心中间量：把两幅图的 CDF 对齐，
+     * 就能让源图获得目标图的色调分布。
+     */
+    fun cdf(bins: IntArray): FloatArray {
+        val total = bins.sum().toFloat()
+        val out = FloatArray(256)
+        if (total == 0f) return out
+        var acc = 0
+        for (i in 0..255) {
+            acc += bins[i]
+            out[i] = acc / total
+        }
+        return out
+    }
+
+    /**
+     * 直方图匹配（Histogram Matching / 直方图规定化）—— 风格迁移的经典实现。
+     *
+     * 原理：设源图 CDF_s、目标图 CDF_t。对每个源灰度级 s，找 t 使 CDF_t(t) 最接近
+     * CDF_s(s)，建立映射 LUT[s]=t 后作用到全图，源图灰度分布就被"搬"成目标图的形状。
+     * 这就是"把 A 的色调迁移到 B"：信号处理味道浓，是很好的答辩难点亮点。
+     *
+     * 实现要点（保证 O(256) 而非 O(256²) 的双指针）：
+     *   1. 目标 CDF 单调递增，对源每个 bin 用前进指针找第一个 CDF_t≥CDF_s(s) 的 t；
+     *   2. 目标为 0 的尾部（CDF_t 非全 1）用最后一个有效灰度补齐；
+     *   3. 输出 RGB 按 新亮度/原亮度 同比例缩放，保住色相（与 equalize 同一策略）。
+     *
+     * @param src   源图（被迁移）
+     * @param ref   参考图（提供目标色调分布）
+     * @return 迁移后的新像素数组（alpha 保留）
+     */
+    fun matchHistogram(src: IntArray, ref: IntArray): IntArray {
+        val srcBins = compute(src).bins
+        val refBins = compute(ref).bins
+        val cdfS = cdf(srcBins)
+        val cdfT = cdf(refBins)
+
+        // 双指针建 LUT：lut[s] = argmin_t |CDF_t(t) - CDF_s(s)|
+        val lut = IntArray(256)
+        var t = 0
+        // 跳过目标 CDF 的零头（前导空 bin），避免全映射到 0
+        while (t < 255 && cdfT[t] <= 0f) t++
+        for (s in 0..255) {
+            val target = cdfS[s]
+            while (t < 255 && cdfT[t] < target) t++
+            lut[s] = t
+        }
+
+        val out = IntArray(src.size)
+        for (i in src.indices) {
+            val p = src[i]
+            val r = p shr 16 and 0xFF
+            val g = p shr 8 and 0xFF
+            val b = p and 0xFF
+            val gy = (299 * r + 587 * g + 114 * b) / 1000
+            val ny = lut[gy.coerceIn(0, 255)]
+            // 保色相缩放：新灰度/原灰度 比例施加到三通道
+            val ratio = if (gy == 0) 0 else (ny shl 8) / gy
+            val nr = (r * ratio shr 8).coerceIn(0, 255)
+            val ng = (g * ratio shr 8).coerceIn(0, 255)
+            val nb = (b * ratio shr 8).coerceIn(0, 255)
+            out[i] = (p and 0xFF000000.toInt()) or (nr shl 16) or (ng shl 8) or nb
+        }
+        return out
+    }
+
     /** RGB 三通道直方图结果：三条独立的 256 bin 计数 */
     data class RgbStats(
         val rBins: IntArray,
