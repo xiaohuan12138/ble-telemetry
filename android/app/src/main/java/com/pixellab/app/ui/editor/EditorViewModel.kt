@@ -7,6 +7,7 @@ import com.pixellab.app.PixelLabApp
 import com.pixellab.app.data.db.PhotoEntity
 import com.pixellab.app.data.db.RecipeEntity
 import com.pixellab.app.image.FilterPreset
+import com.pixellab.app.image.PrivacyTools
 import com.pixellab.app.image.ProcessEngine
 import com.pixellab.app.image.RecipeChain
 import com.pixellab.app.image.RecipeStep
@@ -407,6 +408,86 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
                 base = annotated, current = bmp, costMs = cost,
                 busy = false, ocrText = null, canUndo = true
             )
+        }
+    }
+
+    /**
+     * 直方图匹配（色调迁移）：把参考图的亮度分布映射到当前底图上。
+     *
+     * 与滤镜的区别：滤镜是"逐像素统一公式"，直方图匹配是"整图分布对齐"——
+     * 拿两张图的 CDF 反查 LUT，低对比的原图可以借参考图的分布把层次拉开。
+     * 结果同样写回 base（像素级修改），再按当前参数重算滤镜。
+     */
+    fun applyHistogramMatch(refPath: String) {
+        val s = _state.value
+        val base = s.base ?: return
+        if (workJob?.isActive == true) return
+        pushUndo(s)
+        lastApplied = null
+        workJob = viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true)
+            val matched = withContext(Dispatchers.Default) {
+                // 参考图只用来统计分布，缩到 640 解码即可（省内存，分布几乎不变）
+                val ref = ProcessEngine.loadForEdit(refPath, 640)
+                    ?: return@withContext null
+                val result = ProcessEngine.matchHistogram(base, ref).first
+                if (ref !== result) ref.recycle()
+                result
+            }
+            if (matched == null) {
+                _state.value = _state.value.copy(busy = false)
+                return@launch
+            }
+            val (bmp, cost) = runInterruptible(Dispatchers.Default) {
+                ProcessEngine.applyFilter(
+                    matched, s.filterKey, s.strength, s.brightness, s.contrast, s.customKernel
+                )
+            }
+            _state.value = _state.value.copy(
+                base = matched, current = bmp, costMs = cost,
+                busy = false, ocrText = null, canUndo = true
+            )
+        }
+    }
+
+    /**
+     * 人脸打码：ML Kit 检测 → 框内马赛克 → 作为新底图重算滤镜。
+     * 与标注同一条路径（写 base 而不是 current），保证后续调参不覆盖打码结果。
+     * @param onDone 回调检测到的人脸数；0 表示这张图没有人脸
+     */
+    fun maskFaces(onDone: (Int) -> Unit) {
+        val s = _state.value
+        val base = s.base ?: return
+        if (workJob?.isActive == true) return
+        pushUndo(s)
+        lastApplied = null
+        workJob = viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true)
+            // 检测是 ML Kit 的 native 推理，不可中断 → 用 withContext 而非 runInterruptible
+            val (masked, count) = withContext(Dispatchers.Default) { PrivacyTools.maskFaces(base) }
+            val (bmp, cost) = runInterruptible(Dispatchers.Default) {
+                ProcessEngine.applyFilter(
+                    masked, s.filterKey, s.strength, s.brightness, s.contrast, s.customKernel
+                )
+            }
+            _state.value = _state.value.copy(
+                base = masked, current = bmp, costMs = cost,
+                busy = false, ocrText = null, canUndo = true
+            )
+            onDone(count)
+        }
+    }
+
+    /** 二维码/条码识别：识别用户当前看到的结果图（预览里有的码才算） */
+    fun readCodes(onDone: (List<String>) -> Unit) {
+        val src = _state.value.current ?: _state.value.base ?: return
+        viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true)
+            val codes = withContext(Dispatchers.Default) {
+                runCatching { PrivacyTools.readCodes(src) }.getOrDefault(emptyList())
+            }
+            _state.value = _state.value.copy(busy = false)
+            onDone(codes)
         }
     }
 

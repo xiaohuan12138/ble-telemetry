@@ -13,6 +13,7 @@
     <string name="gallery_subtitle">拍照 / 选图 → 滤镜 → 保存，处理历史都在这里</string>
     <string name="gallery_empty_title">还没有处理记录</string>
     <string name="gallery_empty_hint">点下方按钮拍照或从相册选一张图开始</string>
+    <string name="gallery_empty_shoot">去拍一张</string>
     <string name="gallery_pick">从相册选图</string>
     <string name="gallery_camera">拍照</string>
     <string name="gallery_camera_denied">未授权相机，已降级为仅相册选图。可在设置里重新授权</string>
@@ -120,6 +121,24 @@
 
     <!-- 图片标注（文字 / 涂鸦 / 马赛克） -->
     <string name="action_annotate">图片标注</string>
+    <string name="action_nine_grid">九宫格切图</string>
+    <string name="action_mask_faces">人脸打码</string>
+    <string name="action_qr">二维码识别</string>
+    <string name="action_hist_match">色调迁移</string>
+    <string name="hist_match_chooser">选择参考图（迁移它的色调）</string>
+    <string name="hist_match_done">已按参考图迁移色调</string>
+    <string name="mask_faces_none">没检测到人脸，原图未改动</string>
+    <string name="mask_faces_done">已为 %1$d 张人脸打码</string>
+    <string name="qr_none">没识别到二维码 / 条码</string>
+    <string name="qr_result_title">识别到的内容</string>
+    <string name="qr_copy">复制内容</string>
+    <string name="qr_copied">已复制到剪贴板</string>
+    <string name="nine_grid_failed">这张图太小，切不出九宫格</string>
+    <string name="nine_grid_chooser">分享九宫格</string>
+
+    <!-- 批量报告 -->
+    <string name="batch_export_report">导出整批 PDF 报告</string>
+    <string name="batch_report_empty">还没有批量处理记录</string>
     <string name="annotate_title">图片标注</string>
     <string name="annotate_hint">文字：点一下落字 · 涂鸦：拖动画线 · 马赛克：涂抹遮挡</string>
     <string name="annotate_mode_text">文字</string>

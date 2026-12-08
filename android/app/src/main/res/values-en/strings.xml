@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  English strings (values-en).
+  键名与 values/strings.xml 一一对应；带占位符的条目必须保持同样的参数序号，
+  否则运行期会抛 IllegalFormatException（AAPT 只检查格式串，不检查参数语义）。
+-->
+<resources>
+    <string name="app_name">PixelLab</string>
+
+    <!-- Bottom navigation -->
+    <string name="tab_gallery">Gallery</string>
+    <string name="tab_batch">Batch</string>
+    <string name="tab_stats">Stats</string>
+    <string name="tab_settings">Settings</string>
+    <string name="tab_demo">Demo</string>
+
+    <!-- Gallery -->
+    <string name="gallery_title">Recent</string>
+    <string name="gallery_subtitle">Shoot or pick → filter → save. Every result lands here</string>
+    <string name="gallery_empty_title">No edits yet</string>
+    <string name="gallery_empty_hint">Tap a button below to take a photo or pick one from the album</string>
+    <string name="gallery_empty_shoot">Take a photo</string>
+    <string name="gallery_pick">Pick from album</string>
+    <string name="gallery_camera">Camera</string>
+    <string name="gallery_camera_denied">Camera not granted. Falls back to album picking; you can grant it later in Settings</string>
+    <string name="gallery_cost_format">%1$d×%2$d · %3$d ms · %4$s</string>
+    <string name="gallery_delete">Delete this record</string>
+
+    <!-- Gallery: search / filter / star -->
+    <string name="gallery_search_hint">Search filter name or OCR text</string>
+    <string name="gallery_star">Starred</string>
+    <string name="gallery_filter">Filter</string>
+    <string name="gallery_filter_all">All filters</string>
+    <string name="gallery_filter_title">Filter by algorithm</string>
+    <string name="gallery_no_match_title">No matching records</string>
+    <string name="gallery_no_match_hint">Try another keyword, or tap Filter to reset</string>
+
+    <!-- Editor -->
+    <string name="editor_title">Edit</string>
+    <string name="label_before">Before</string>
+    <string name="label_after">After</string>
+    <string name="filter_pick">Choose a filter</string>
+    <string name="action_apply">Apply filter</string>
+    <string name="action_rotate">Rotate 90°</string>
+    <string name="action_crop_1_1">1:1</string>
+    <string name="action_crop_4_3">4:3</string>
+    <string name="action_crop_16_9">16:9</string>
+    <string name="action_ocr">Text OCR</string>
+    <string name="action_save">Save to history</string>
+    <string name="action_share_card">Share card</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_undo">Undo</string>
+    <string name="editor_processing">Processing… (parallel on Dispatchers.Default)</string>
+    <string name="editor_ocr_running">Recognizing…</string>
+    <string name="editor_ocr_result">Result</string>
+    <string name="editor_ocr_empty">No text found</string>
+    <string name="editor_saved">Saved to history ✓</string>
+    <string name="editor_share_action">Share</string>
+    <string name="editor_share_ready">Share card generated</string>
+    <string name="editor_banner_subtitle">Convolution · Geometry · Offline OCR</string>
+    <string name="editor_cost_idle">Not processed</string>
+    <string name="editor_cost_format">%1$d ms</string>
+    <string name="editor_viewer_hint">Tap to zoom (pinch / double tap / wheel)</string>
+    <string name="editor_viewer_caption">%1$s · %2$s</string>
+    <string name="editor_compare_title">Swipe compare</string>
+    <string name="editor_compare_hint">Drag the divider to compare before and after</string>
+    <string name="editor_strength_label">Strength</string>
+    <string name="editor_brightness_label">Brightness</string>
+    <string name="editor_contrast_label">Contrast</string>
+
+    <!-- Algorithm compare / custom kernel / PDF -->
+    <string name="action_compare">Compare</string>
+    <string name="action_export_pdf">Export PDF</string>
+    <string name="compare_title">Algorithm comparison</string>
+    <string name="compare_subtitle">One image × four filters, results and cost side by side</string>
+    <string name="compare_cost_format">%1$s · %2$d ms</string>
+    <string name="compare_running">Computing %1$d/4…</string>
+    <string name="kernel_title">Custom kernel</string>
+    <string name="kernel_subtitle">Enter 9 weights (row-major); negatives and decimals allowed</string>
+    <string name="kernel_apply">Apply this kernel</string>
+    <string name="kernel_hint">Identity = no change; center 9 with neighbors -1 = heavy sharpen; all 1/9 = mean blur</string>
+    <string name="kernel_invalid">Please enter all 9 numbers</string>
+    <string name="pdf_ready">PDF report generated</string>
+    <string name="pdf_fail">Failed to generate PDF</string>
+
+    <!-- Recipe chain -->
+    <string name="action_recipe_add">Add step</string>
+    <string name="action_recipe_apply">Run recipe</string>
+    <string name="editor_recipe_empty">Recipe is empty: tune parameters, tap Apply, then Add step once you like the result</string>
+    <string name="editor_recipe_added">Step %1$d added: %2$s</string>
+    <string name="editor_recipe_applied">Recipe done: %1$d steps in %2$d ms</string>
+    <string name="editor_recipe_chain">Current chain (%1$d steps):</string>
+
+    <!-- OCR export -->
+    <string name="ocr_copy">Copy text</string>
+    <string name="ocr_export">Export TXT</string>
+    <string name="ocr_copied">Text copied to clipboard</string>
+    <string name="ocr_exported">Text exported as TXT</string>
+
+    <!-- Style presets / recipe save -->
+    <string name="action_style_preset">Presets</string>
+    <string name="action_recipe_save">Save recipe</string>
+    <string name="style_preset_title">Choose a style preset</string>
+    <string name="style_preset_applied">Preset applied: %1$s</string>
+    <string name="recipe_save_title">Save recipe</string>
+    <string name="recipe_save_hint">Name this recipe chain (e.g. Portrait glow)</string>
+    <string name="recipe_saved">Recipe saved: %1$s</string>
+    <string name="recipe_save_empty">Recipe is empty — add a few steps first</string>
+
+    <!-- Filter search / categories -->
+    <string name="filter_search_hint">Search filters (e.g. canny / bilateral)</string>
+    <string name="filter_cat_all">All</string>
+    <string name="filter_cat_pinned">Pinned</string>
+    <string name="filter_pin_on">Pinned %1$s</string>
+    <string name="filter_pin_off">Unpinned %1$s</string>
+    <string name="filter_pin_hint">Long press a chip to pin it to Pinned</string>
+    <string name="filter_no_result">No matching filter</string>
+
+    <!-- Recipe library -->
+    <string name="action_recipe_lib">Library</string>
+    <string name="recipe_lib_title">Recipe library</string>
+    <string name="recipe_lib_empty">Library is empty — build a chain and save it first</string>
+    <string name="recipe_lib_loaded">Recipe loaded: %1$s</string>
+    <string name="recipe_lib_clear">Clear library</string>
+    <string name="recipe_lib_clear_confirm">Delete all %1$d recipes?</string>
+    <string name="recipe_steps_fmt">%1$s (%2$d steps)</string>
+
+    <!-- Annotation -->
+    <string name="action_annotate">Annotate</string>
+    <string name="action_nine_grid">9-grid</string>
+    <string name="action_mask_faces">Mask faces</string>
+    <string name="action_qr">Scan QR</string>
+    <string name="action_hist_match">Tone transfer</string>
+    <string name="hist_match_chooser">Pick a reference image to copy its tone</string>
+    <string name="hist_match_done">Tone transferred from the reference</string>
+    <string name="mask_faces_none">No face detected, image unchanged</string>
+    <string name="mask_faces_done">Masked %1$d face(s)</string>
+    <string name="qr_none">No QR code or barcode found</string>
+    <string name="qr_result_title">Decoded content</string>
+    <string name="qr_copy">Copy</string>
+    <string name="qr_copied">Copied to clipboard</string>
+    <string name="nine_grid_failed">Image too small to split into 9 tiles</string>
+    <string name="nine_grid_chooser">Share 9-grid</string>
+
+    <!-- Batch report -->
+    <string name="batch_export_report">Export batch PDF</string>
+    <string name="batch_report_empty">No batch records yet</string>
+    <string name="annotate_title">Annotate</string>
+    <string name="annotate_hint">Text: tap to place · Draw: drag a line · Mosaic: paint to cover</string>
+    <string name="annotate_mode_text">Text</string>
+    <string name="annotate_mode_draw">Draw</string>
+    <string name="annotate_mode_mosaic">Mosaic</string>
+    <string name="annotate_undo">Undo</string>
+    <string name="annotate_text_hint">Enter annotation text</string>
+    <string name="annotate_empty">No annotation yet</string>
+    <string name="annotate_applied">Annotation applied</string>
+    <string name="annotate_apply">Apply</string>
+    <string name="editor_busy">Still processing, try again in a moment</string>
+    <string name="action_cancel">Cancel</string>
+
+    <!-- Export format -->
+    <string name="export_format_title">Choose export format</string>
+    <string name="export_format_png">PNG (lossless, larger)</string>
+    <string name="export_format_jpg">JPEG (lossy, best compatibility)</string>
+    <string name="export_format_webp">WebP (lossy, smallest)</string>
+
+    <!-- Convolution demo -->
+    <string name="demo_title">Convolution walkthrough</string>
+    <string name="demo_subtitle">A 3×3 window slides pixel by pixel; the formula and result follow on the right</string>
+    <string name="demo_play">Play</string>
+    <string name="demo_pause">Pause</string>
+    <string name="demo_step">Step</string>
+    <string name="demo_reset">Reset</string>
+    <string name="demo_kernel_label">Current kernel (sharpen)</string>
+    <string name="demo_expr_label">Current pixel formula</string>
+
+    <!-- Performance board -->
+    <string name="stats_board_title">Filter performance board</string>
+    <string name="stats_board_hint">Aggregated from history: bar = average cost, right = avg ms · count</string>
+    <string name="stats_board_empty">No history with timing data yet</string>
+
+    <!-- Floating assistant -->
+    <string name="assist_title">Pixel Buddy</string>
+    <string name="assist_subtitle">Offline Q&amp;A · ask while you edit</string>
+    <string name="assist_greeting">Hi! I am the built-in assistant of PixelLab 🤖\nAsk me anything about filters, workflow, saving or sharing.</string>
+    <string name="assist_input_hint">Ask something, e.g. how does Gaussian blur work?</string>
+    <string name="assist_send">Send</string>
+    <string name="assist_ball_desc">Assistant bubble</string>
+    <string name="assist_close">Collapse assistant</string>
+
+    <!-- Batch -->
+    <string name="batch_title">Batch processing</string>
+    <string name="batch_banner_subtitle">Select → choose filter → apply in background</string>
+    <string name="batch_empty_title">No batch job yet</string>
+    <string name="batch_empty_hint">Tap Select images above — up to 9 at a time</string>
+    <string name="batch_pick">Select images</string>
+    <string name="batch_start">Start batch</string>
+    <string name="batch_empty">Pick several images and one filter. Runs on a WorkManager queue, so leaving the page does not stop it</string>
+    <string name="batch_running">%1$d/%2$d done</string>
+    <string name="batch_done">All done ✓ %1$d succeeded</string>
+    <string name="batch_filter_label">Batch filter</string>
+    <string name="filter_sharpen">Sharpen</string>
+    <string name="filter_mean_blur">Mean blur</string>
+    <string name="filter_edge">Edge detect</string>
+    <string name="filter_gaussian">Gaussian blur</string>
+    <string name="filter_emboss">Emboss</string>
+    <string name="filter_sobel_v">Vertical edges</string>
+    <string name="filter_grayscale">Grayscale</string>
+    <string name="filter_equalize">Histogram equalize</string>
+    <string name="filter_otsu">Auto threshold</string>
+    <string name="filter_median">Median filter</string>
+
+    <!-- Batch notification -->
+    <string name="batch_notify_channel">Batch notifications</string>
+    <string name="batch_notify_title">Batch finished</string>
+    <string name="batch_notify_text">%1$d of %2$d succeeded, saved to history</string>
+
+    <!-- Gallery multi-select -->
+    <string name="gallery_selected_count">%1$d selected</string>
+    <string name="gallery_delete_selected">Delete selected</string>
+    <string name="gallery_cancel_selection">Cancel</string>
+
+    <!-- Stats -->
+    <string name="stats_title">Image statistics</string>
+    <string name="stats_banner_subtitle">Histogram · Metrics · EXIF</string>
+    <string name="stats_empty_title">Nothing to analyze yet</string>
+    <string name="stats_empty_hint">Process and save an image first, then come back for the before/after</string>
+    <string name="stats_hint">Pick a record in Gallery to inspect its before/after histogram and metrics</string>
+    <string name="stats_pick_record">Pick a record</string>
+    <string name="stats_before">Before</string>
+    <string name="stats_after">After</string>
+    <string name="stats_metrics_title">Metric comparison</string>
+    <string name="stats_exif">EXIF metadata</string>
+    <string name="stats_exif_empty">No EXIF in this image (screenshot or re-encoded)</string>
+    <string name="stats_rgb_title">RGB channel distribution</string>
+    <string name="stats_rgb_hint">R/G/B bars side by side (log scale), merged every 4 gray levels</string>
+    <string name="stats_sparse_empty">No valid gray data</string>
+    <string name="stats_sparse_binary">Binary image · two levels</string>
+    <string name="stats_sparse_few">Only %1$d gray levels</string>
+    <string name="stats_same_hint">Identical gray distribution before and after (e.g. sharpened binary image)</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_banner_subtitle">Defaults · performance · data</string>
+    <string name="settings_default_filter">Default filter</string>
+    <string name="settings_edit_edge">Max edge for editing (px, smaller is faster)</string>
+    <string name="settings_auto_share">Auto-generate share card after saving</string>
+    <string name="settings_clear">Clear all history</string>
+
+    <string name="settings_dark_mode">Dark mode</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_about">About PixelLab</string>
+    <string name="lang_system">System default</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_en">English</string>
+
+    <!-- About -->
+    <string name="about_title">About</string>
+    <string name="about_back">← Back to settings</string>
+    <string name="about_app_name">PixelLab</string>
+    <string name="about_version">Version %1$s (build %2$d)</string>
+    <string name="about_author_label">Author</string>
+    <string name="about_author">Xie Yinuo · IoT 241 · ID 202404100214</string>
+    <string name="about_course">Course project for Android Mobile App Development · Track C1, intelligent image processing</string>
+    <string name="about_tech_label">Tech stack</string>
+    <string name="about_tech_body">Kotlin + coroutines · Jetpack (ViewModel / Navigation / DataStore / WorkManager)\nRoom (SQLite with explicit migration so history survives upgrades)\nCameraX capture · ML Kit Chinese OCR · hand-drawn Canvas charts and PDF reports\nSelf-implemented algorithms: Gaussian/median/bilateral, CLAHE, Canny, USM, Otsu + morphology, DCT, FFT domain filtering, histogram matching</string>
+    <string name="about_license">Open source licenses</string>
+    <string name="about_license_title">Open source licenses</string>
+    <string name="about_license_body">AndroidX, Material Components, Kotlin coroutines: Apache License 2.0\nRoom / WorkManager / DataStore: Apache License 2.0\nML Kit (Google): Google APIs Terms of Service\nImage algorithms and PDF generation: original work for this course project, for teaching demo only</string>
+
+    <string name="settings_clear_confirm">This deletes %1$d records and their image files. It cannot be undone.</string>
+    <string name="settings_count">History: %1$d records</string>
+
+    <!-- Widget / sharing -->
+    <string name="widget_empty">No processed image yet</string>
+    <string name="widget_open">Tap to open PixelLab</string>
+    <string name="card_watermark">ID 202404100214 · Xie Yinuo</string>
+    <string name="card_title">PixelLab report</string>
+    <string name="share_via">Share result card</string>
+</resources>

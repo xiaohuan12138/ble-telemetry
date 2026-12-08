@@ -57,6 +57,15 @@ interface PhotoDao {
     @Query("SELECT * FROM photos ORDER BY createdAt DESC LIMIT 1")
     suspend fun getLatest(): PhotoEntity?
 
+    /**
+     * 批量任务产生的记录（opsJson 里带 "op":"batch" 标记）。
+     * 用 JSON 里的标记而不是时间窗口筛：用户在批量后可能又单张处理了几张，
+     * 按时间取会混进无关记录；标记是任务自己写进去的，语义准确。
+     */
+    @Query("SELECT * FROM photos WHERE opsJson LIKE '%\"op\":\"batch\"%' ORDER BY createdAt DESC LIMIT 60")
+    suspend fun getBatchRecords(): List<PhotoEntity>
+
+
     @Insert
     suspend fun insert(photo: PhotoEntity): Long
 

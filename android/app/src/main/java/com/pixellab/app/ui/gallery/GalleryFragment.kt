@@ -122,6 +122,8 @@ class GalleryFragment : Fragment() {
                     )
                     binding.emptyState.visibility =
                         if (list.isEmpty()) View.VISIBLE else View.GONE
+                    // "去拍一张"只在"真的没记录"时出现；筛选无结果时应引导改条件
+                    binding.btnEmptyShoot.visibility = if (filtering) View.GONE else View.VISIBLE
                     binding.recycler.visibility =
                         if (list.isEmpty()) View.GONE else View.VISIBLE
                 }
@@ -145,13 +147,18 @@ class GalleryFragment : Fragment() {
         binding.emptyState.setOnClickListener {
             pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
-        binding.btnCamera.setOnClickListener {
-            val granted = ContextCompat.checkSelfPermission(
-                requireContext(), Manifest.permission.CAMERA
-            ) == PackageManager.PERMISSION_GRANTED
-            if (granted) findNavController().navigate(R.id.action_gallery_to_camera)
-            else requestCamera.launch(Manifest.permission.CAMERA)
-        }
+        binding.btnCamera.setOnClickListener { openCamera() }
+        // 空态里的「去拍一张」：与底部拍照按钮同一条权限降级路径
+        binding.btnEmptyShoot.setOnClickListener { openCamera() }
+    }
+
+    /** 拍照入口：有权限直达相机页，没权限走请求；被拒后由回调给降级提示 */
+    private fun openCamera() {
+        val granted = ContextCompat.checkSelfPermission(
+            requireContext(), Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) findNavController().navigate(R.id.action_gallery_to_camera)
+        else requestCamera.launch(Manifest.permission.CAMERA)
     }
 
     /** 搜索 / 收藏 / 滤镜筛选 三件套接线 */

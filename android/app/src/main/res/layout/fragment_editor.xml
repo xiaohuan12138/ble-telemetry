@@ -516,7 +516,8 @@
                     android:layout_height="54dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:text="@string/action_compare" />
+                    android:text="@string/action_compare"
+                    android:textSize="12sp" />
 
                 <Button
                     android:id="@+id/btnPdf"
@@ -525,15 +526,27 @@
                     android:layout_height="54dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:text="@string/action_export_pdf" />
+                    android:text="@string/action_export_pdf"
+                    android:textSize="12sp" />
 
                 <Button
                     android:id="@+id/btnAnnotate"
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="0dp"
                     android:layout_height="54dp"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:text="@string/action_annotate" />
+                    android:text="@string/action_annotate"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnNineGrid"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="54dp"
+                    android:layout_weight="1"
+                    android:text="@string/action_nine_grid"
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <!-- ═══ 风格预设：一键套用 滤镜+强度+亮度+对比 组合 ═══ -->
@@ -568,6 +581,43 @@
                     android:layout_height="54dp"
                     android:layout_weight="1"
                     android:text="@string/action_recipe_lib" />
+            </LinearLayout>
+
+            <!-- ═══ ML Kit 扩展：人脸打码（隐私）+ 二维码识别 ═══ -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnMaskFaces"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="50dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="@string/action_mask_faces"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnQrCode"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="50dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:text="@string/action_qr"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btnHistMatch"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="50dp"
+                    android:layout_weight="1"
+                    android:text="@string/action_hist_match"
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <!-- ═══ 滤镜配方链：调一步加一步，串成处理管道 ═══ -->

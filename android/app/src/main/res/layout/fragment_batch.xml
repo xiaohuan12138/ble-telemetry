@@ -120,6 +120,16 @@
             android:layout_marginTop="8dp"
             android:max="100"
             android:visibility="gone" />
+
+        <!-- 批量结束后：一键导出整批 PDF 实验报告 -->
+        <Button
+            android:id="@+id/btnBatchReport"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="10dp"
+            android:text="@string/batch_export_report"
+            android:visibility="gone" />
     </LinearLayout>
 
     <FrameLayout

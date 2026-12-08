@@ -129,8 +129,33 @@ class BatchFragment : Fragment() {
                             if (s.finished) getString(R.string.batch_done, s.okCount)
                             else getString(R.string.batch_running, s.done, s.total)
                     }
+                    // 做完才给"导出整批报告"——跑一半点导出只会得到残缺清单
+                    binding.btnBatchReport.visibility =
+                        if (s.finished && s.okCount > 0) View.VISIBLE else View.GONE
                 }
             }
+        }
+
+        binding.btnBatchReport.setOnClickListener { exportBatchReport() }
+    }
+
+    /**
+     * 整批 PDF 报告：从库里取"带 batch 标记"的记录生成多页清单。
+     * 生成 + 分享都在后台线程做完再回到主线程调起分享面板，
+     * 几十条记录排版不会卡界面。
+     */
+    private fun exportBatchReport() {
+        val app = requireContext().applicationContext as com.pixellab.app.PixelLabApp
+        viewLifecycleOwner.lifecycleScope.launch {
+            val records = withContext(Dispatchers.IO) { app.db.photoDao().getBatchRecords() }
+            if (records.isEmpty()) {
+                com.google.android.material.snackbar.Snackbar.make(
+                    binding.root, R.string.batch_report_empty,
+                    com.google.android.material.snackbar.Snackbar.LENGTH_SHORT
+                ).show()
+                return@launch
+            }
+            com.pixellab.app.share.BatchReportGenerator.share(requireContext(), records)
         }
     }
 

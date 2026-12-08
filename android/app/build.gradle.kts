@@ -112,6 +112,11 @@ dependencies {
     // bundled 版本：模型打进 APK，离线可用，模拟器也能跑（unbundled 要连 Google 服务，模拟器跑不了）
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
 
+    // ---------------- ML Kit 扩展：人脸检测（隐私打码） + 条码/二维码识别 ----------------
+    // 这两个也走 bundled 模型，不依赖 Google Play 服务，断网演示不会翻车
+    implementation("com.google.mlkit:face-detection:16.1.7")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
     // ---------------- EXIF 元数据解析 ----------------
     implementation("androidx.exifinterface:exifinterface:1.3.7")
 

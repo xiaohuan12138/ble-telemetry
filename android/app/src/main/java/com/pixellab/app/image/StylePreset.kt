@@ -20,7 +20,8 @@ object StylePreset {
 
     /** 内置风格（顺序即对话框顺序） */
     val presets: List<Preset> = listOf(
-        Preset("人像柔光", "BILATERAL", 0.85f, 8, -6),
+        // 对比度下限是 0（滑块 valueFrom=0），预设不能给负值
+        Preset("人像柔光", "BILATERAL", 0.85f, 8, 0),
         Preset("风景通透", "CLAHE", 1f, 5, 14),
         Preset("黑白胶片", "GRAYSCALE", 1f, 0, 22),
         Preset("复古暖调", "CHROMA_SHIFT", 0.7f, 6, 8),

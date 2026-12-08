@@ -144,6 +144,17 @@
             android:text="@string/gallery_empty_hint"
             android:textColor="@color/text_secondary"
             android:textSize="13sp" />
+
+        <!-- 空态引导：直接给一个「去拍一张」，比"点下面按钮"少一次思考 -->
+        <Button
+            android:id="@+id/btnEmptyShoot"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="44dp"
+            android:layout_marginTop="16dp"
+            android:paddingHorizontal="24dp"
+            android:text="@string/gallery_empty_shoot"
+            android:textSize="13sp" />
     </LinearLayout>
 
     <!-- 多选操作栏：长按列表项进入后显示，删除所选 / 取消 -->

@@ -10,6 +10,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.widget.doAfterTextChanged
@@ -31,6 +33,7 @@ import com.pixellab.app.share.CardGenerator
 import com.pixellab.app.ui.gallery.EditorArgs
 import com.pixellab.app.ui.viewer.PhotoViewerDialog
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 编辑页：滤镜/几何变换/OCR/保存/分享。
@@ -125,6 +128,24 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
 
         // 配方库：把存过的配方再取回来用（跨图复用，闭环）
         binding.btnRecipeLib.setOnClickListener { showRecipeLibrary() }
+
+        // 九宫格切图：裁方 → 切 3×3 → 一次分享 9 张
+        binding.btnNineGrid.setOnClickListener { shareNineGrid() }
+
+        // ML Kit 扩展：人脸隐私打码 / 二维码识别
+        binding.btnMaskFaces.setOnClickListener {
+            viewModel.maskFaces { count ->
+                val msg = if (count == 0) getString(R.string.mask_faces_none)
+                else getString(R.string.mask_faces_done, count)
+                Snackbar.make(binding.root, msg, Snackbar.LENGTH_SHORT).show()
+            }
+        }
+        binding.btnQrCode.setOnClickListener { scanQrCode() }
+
+        // 色调迁移：选一张参考图，把它的灰度分布迁到当前图（直方图匹配）
+        binding.btnHistMatch.setOnClickListener {
+            pickReference.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
 
         // 滤镜强度：拖动实时显示百分比，松手才触发一次重算（避免连续卷积掉帧）
         binding.sliderStrength.addOnChangeListener { _, v, fromUser ->
@@ -683,6 +704,90 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /**
+     * 九宫格切图分享：拿当前显示结果裁方切 9 块 → 写进 share/ 子目录 → 一次分享 9 张。
+     * 用 ACTION_SEND_MULTIPLE：微信/相册都能一次收下 9 张，用户发朋友圈时按顺序挑即可。
+     */
+    private fun shareNineGrid() {
+        val src = viewModel.state.value.current ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val ctx = requireContext()
+            val uris = withContext(kotlinx.coroutines.Dispatchers.Default) {
+                val cells = com.pixellab.app.image.NineGrid.split(src)
+                if (cells.isEmpty()) return@withContext emptyList<android.net.Uri>()
+                val dir = java.io.File(
+                    com.pixellab.app.image.ProcessEngine.shareDir(ctx),
+                    "nine-${System.currentTimeMillis()}"
+                ).apply { mkdirs() }
+                cells.mapIndexedNotNull { i, bmp ->
+                    runCatching {
+                        val f = java.io.File(dir, "grid-${i + 1}.jpg")
+                        f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 92, it) }
+                        bmp.recycle()
+                        FileProvider.getUriForFile(ctx, "com.pixellab.app.fileprovider", f)
+                    }.getOrNull()
+                }
+            }
+            if (uris.isEmpty()) {
+                Snackbar.make(binding.root, R.string.nine_grid_failed, Snackbar.LENGTH_SHORT).show()
+                return@launch
+            }
+            val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = "image/*"
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, getString(R.string.nine_grid_chooser)))
+        }
+    }
+
+    /** 色调迁移的参考图选择器（系统照片选择器，不需要存储权限） */
+    private val pickReference = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val ctx = requireContext()
+        viewLifecycleOwner.lifecycleScope.launch {
+            val path = withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val dir = com.pixellab.app.image.ProcessEngine.imageDir(ctx)
+                    val f = java.io.File(dir, "ref-" + System.currentTimeMillis() + ".jpg")
+                    ctx.contentResolver.openInputStream(uri)?.use { input ->
+                        f.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    f.absolutePath
+                }.getOrNull()
+            } ?: return@launch
+            viewModel.applyHistogramMatch(path)
+            Snackbar.make(binding.root, R.string.hist_match_done, Snackbar.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * 二维码识别结果：弹窗列出全部内容，点「复制内容」进剪贴板。
+     * 一个画面里可能有多张码（海报、名片），所以用列表而不是只取第一条。
+     */
+    private fun scanQrCode() {
+        viewModel.readCodes { codes ->
+            if (!isAdded) return@readCodes
+            if (codes.isEmpty()) {
+                Snackbar.make(binding.root, R.string.qr_none, Snackbar.LENGTH_SHORT).show()
+                return@readCodes
+            }
+            val body = codes.joinToString("\n\n")
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.qr_result_title)
+                .setMessage(body)
+                .setPositiveButton(R.string.qr_copy) { _, _ ->
+                    val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("qrcode", body))
+                    Toast.makeText(requireContext(), R.string.qr_copied, Toast.LENGTH_SHORT).show()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
     }
 
     override fun onDestroyView() {
