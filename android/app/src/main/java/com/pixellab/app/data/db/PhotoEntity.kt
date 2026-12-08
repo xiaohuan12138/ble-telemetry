@@ -37,5 +37,9 @@ data class PhotoEntity(
     /** 处理耗时（毫秒），用于"性能优化"的量化展示 */
     val costMs: Long,
     /** 记录时间（epoch 毫秒） */
-    val createdAt: Long
+    val createdAt: Long,
+    /** 星标收藏：图库筛选/置顶用（默认不收藏） */
+    val starred: Boolean = false,
+    /** 本次保存的配方链 JSON（RecipeChain.toJson）；断开重开可一键复现，null 表示无配方 */
+    val recipeJson: String? = null
 )

@@ -21,6 +21,30 @@ interface PhotoDao {
     @Query("SELECT * FROM photos ORDER BY createdAt DESC LIMIT 200")
     fun observeAll(): Flow<List<PhotoEntity>>
 
+    /**
+     * 带筛选/搜索/收藏的列表查询（图库搜索栏与筛选条用）。
+     * 三条件都是"可空即不过滤"的写法，一条 SQL 覆盖全部组合：
+     *   - filter：按滤镜 key 精确筛选（null=全部）；
+     *   - starredOnly：只看星标收藏（false=全部）；
+     *   - query：按滤镜名或 OCR 文本模糊搜索（空串=不搜）。
+     * 排序：星标置顶 → 时间新到旧。
+     */
+    @Query(
+        """
+        SELECT * FROM photos
+        WHERE (:filter IS NULL OR filterName = :filter)
+          AND (:starredOnly = 0 OR starred = 1)
+          AND (:query = '' OR filterName LIKE '%' || :query || '%' OR (ocrText IS NOT NULL AND ocrText LIKE '%' || :query || '%'))
+        ORDER BY starred DESC, createdAt DESC
+        LIMIT 200
+        """
+    )
+    fun observeFiltered(filter: String?, starredOnly: Boolean, query: String): Flow<List<PhotoEntity>>
+
+    /** 切换星标收藏 */
+    @Query("UPDATE photos SET starred = :starred WHERE id = :id")
+    suspend fun setStarred(id: Long, starred: Boolean)
+
     /** 最新一条（P1 小组件展示"最近处理"） */
     @Query("SELECT * FROM photos ORDER BY createdAt DESC LIMIT 1")
     suspend fun getLatest(): PhotoEntity?
