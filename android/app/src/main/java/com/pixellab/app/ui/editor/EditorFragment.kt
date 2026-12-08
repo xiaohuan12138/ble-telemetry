@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.slider.Slider
 import com.pixellab.app.PixelLabApp
@@ -103,6 +104,9 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
 
         // 保存当前配方链到配方库（命名后入库，供任意图复用）
         binding.btnRecipeSave.setOnClickListener { showRecipeSaveDialog() }
+
+        // 图片标注：文字 / 涂鸦 / 马赛克（在底图上叠加像素级修改）
+        binding.btnAnnotate.setOnClickListener { showAnnotateDialog() }
 
         // 滤镜强度：拖动实时显示百分比，松手才触发一次重算（避免连续卷积掉帧）
         binding.sliderStrength.addOnChangeListener { _, v, fromUser ->
@@ -389,6 +393,119 @@ class EditorFragment : Fragment(), CustomKernelDialog.KernelApplier {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    /**
+     * 标注对话框：在底图上叠加文字/涂鸦/马赛克。
+     *
+     * 作用对象是 base（几何变换后的底图）而不是 current（显示用的滤镜结果）——
+     * 标注是像素级修改，必须落在"被重算的源头"上，否则下一次调参数就会被覆盖。
+     * 应用后由 ViewModel 在新底图上重算滤镜，与 rotate/crop 同一条路径。
+     */
+    private fun showAnnotateDialog() {
+        val s = viewModel.state.value
+        val base = s.base ?: return
+        if (s.busy) {
+            Snackbar.make(binding.root, R.string.editor_busy, Snackbar.LENGTH_SHORT).show()
+            return
+        }
+        val view = layoutInflater.inflate(R.layout.dialog_annotate, null)
+        val canvas = view.findViewById<AnnotateView>(R.id.annotateView)
+        canvas.setBitmap(base)
+        // 文字模式：点一下画布 → 弹输入框 → 落字到刚才的位置
+        canvas.onTextRequest = { _, _ -> promptAnnotateText(canvas) }
+
+        val toggle = view.findViewById<MaterialButtonToggleGroup>(R.id.toggleAnnotateMode)
+        toggle.check(R.id.btnModeDraw)
+        canvas.mode = AnnotateView.Mode.DRAW
+        toggle.addOnButtonCheckedListener { _, id, checked ->
+            if (!checked) return@addOnButtonCheckedListener
+            canvas.mode = when (id) {
+                R.id.btnModeText -> AnnotateView.Mode.TEXT
+                R.id.btnModeMosaic -> AnnotateView.Mode.MOSAIC
+                else -> AnnotateView.Mode.DRAW
+            }
+        }
+
+        view.findViewById<View>(R.id.btnAnnotateUndo).setOnClickListener { canvas.undo() }
+        buildInkPalette(view.findViewById(R.id.colorRow), canvas)
+
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setView(view)
+            .setPositiveButton(R.string.annotate_apply) { _, _ ->
+                if (!canvas.canUndo) {
+                    Snackbar.make(binding.root, R.string.annotate_empty, Snackbar.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                val out = canvas.exportBitmap()
+                if (out != null) {
+                    viewModel.applyAnnotation(out)
+                    Snackbar.make(binding.root, R.string.annotate_applied, Snackbar.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** 文字输入框（自定义 View 里套一层带内边距的容器，避免贴着对话框边缘） */
+    private fun promptAnnotateText(canvas: AnnotateView) {
+        val input = EditText(requireContext()).apply {
+            hint = getString(R.string.annotate_text_hint)
+            setSingleLine()
+        }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val wrap = android.widget.FrameLayout(requireContext()).apply {
+            setPadding(pad, pad / 2, pad, 0)
+            addView(
+                input,
+                android.widget.FrameLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.annotate_mode_text)
+            .setView(wrap)
+            .setPositiveButton(R.string.annotate_apply) { _, _ ->
+                canvas.commitText(input.text.toString())
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** 墨色圆点：选中项描粗环，未选中留一圈极淡的边（白点在白底上也看得见） */
+    private fun buildInkPalette(row: android.widget.LinearLayout, canvas: AnnotateView) {
+        val palette = intArrayOf(
+            0xFFFFFFFF.toInt(), 0xFFFF3B30.toInt(), 0xFFFFCC00.toInt(),
+            0xFF34C759.toInt(), 0xFF0A84FF.toInt()
+        )
+        val dm = resources.displayMetrics.density
+        val size = (30 * dm).toInt()
+        val gap = (14 * dm).toInt()
+        val ring = (3 * dm).toInt()
+        val dots = ArrayList<View>()
+        palette.forEachIndexed { i, color ->
+            val dot = View(requireContext())
+            dot.layoutParams = android.widget.LinearLayout.LayoutParams(size, size).apply { marginEnd = gap }
+            dot.setOnClickListener {
+                canvas.inkColor = color
+                dots.forEachIndexed { j, v -> paintDot(v, palette[j], j == i, ring) }
+            }
+            row.addView(dot)
+            dots.add(dot)
+            paintDot(dot, color, i == 0, ring)
+        }
+        canvas.inkColor = palette[0]
+    }
+
+    private fun paintDot(v: View, color: Int, selected: Boolean, ring: Int) {
+        v.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(color)
+            if (selected) setStroke(ring, 0xFF7A7A7A.toInt())
+            else setStroke(maxOf(1, ring / 3), 0x33000000)
+        }
     }
 
     override fun onDestroyView() {

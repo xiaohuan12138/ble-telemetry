@@ -369,6 +369,37 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
     }
 
     /**
+     * 标注结果回写：标注属于"底图像素级修改"，走与 rotate/crop 完全相同的路径——
+     * 压栈 → 新底图 → 在新底图上重算滤镜。
+     *
+     * 为什么不直接改 current：current 是 base + 参数的派生结果，随时会被下一次
+     * 参数调整整张重算覆盖掉；只有写进 base，标注才会真正留下来，并且后续
+     * 调滤镜/旋转/裁剪都不会丢。（若写 current 并同时保留参数，下一次重算会
+     * 在"已带滤镜的图"上再套一次滤镜——双重处理。）
+     *
+     * @param annotated 标注画布导出的位图，尺寸须与当前 base 一致
+     */
+    fun applyAnnotation(annotated: Bitmap) {
+        val s = _state.value
+        if (s.base == null) return
+        if (workJob?.isActive == true) return   // 同 rotate：别在重算途中再压一格撤销栈
+        pushUndo(s)
+        lastApplied = null
+        workJob = viewModelScope.launch {
+            _state.value = _state.value.copy(busy = true)
+            val (bmp, cost) = runInterruptible(Dispatchers.Default) {
+                ProcessEngine.applyFilter(
+                    annotated, s.filterKey, s.strength, s.brightness, s.contrast, s.customKernel
+                )
+            }
+            _state.value = _state.value.copy(
+                base = annotated, current = bmp, costMs = cost,
+                busy = false, ocrText = null, canUndo = true
+            )
+        }
+    }
+
+    /**
      * ML Kit 中文识别器：懒加载单例。
      * getClient 底层要加载 native 模型（几十毫秒），原来每次识别都新建+close，
      * 连续点两次 OCR 就重复付两次模型加载成本；改为首次 runOcr 时创建，

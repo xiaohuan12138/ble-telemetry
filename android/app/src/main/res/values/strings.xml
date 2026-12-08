@@ -91,6 +91,21 @@
     <string name="recipe_saved">配方已保存：%1$s</string>
     <string name="recipe_save_empty">配方链为空，先「加入配方」攒几步再保存</string>
 
+    <!-- 图片标注（文字 / 涂鸦 / 马赛克） -->
+    <string name="action_annotate">图片标注</string>
+    <string name="annotate_title">图片标注</string>
+    <string name="annotate_hint">文字：点一下落字 · 涂鸦：拖动画线 · 马赛克：涂抹遮挡</string>
+    <string name="annotate_mode_text">文字</string>
+    <string name="annotate_mode_draw">涂鸦</string>
+    <string name="annotate_mode_mosaic">马赛克</string>
+    <string name="annotate_undo">撤销</string>
+    <string name="annotate_text_hint">输入标注文字</string>
+    <string name="annotate_empty">还没有任何标注</string>
+    <string name="annotate_applied">标注已应用</string>
+    <string name="annotate_apply">应用标注</string>
+    <string name="editor_busy">正在处理，稍等片刻再标注</string>
+    <string name="action_cancel">取消</string>
+
     <!-- 导出格式选择 -->
     <string name="export_format_title">选择导出格式</string>
     <string name="export_format_png">PNG（无损，文件大）</string>
