@@ -23,6 +23,10 @@
     <string name="gallery_pick">Pick from album</string>
     <string name="gallery_camera">Camera</string>
     <string name="gallery_camera_denied">Camera not granted. Falls back to album picking; you can grant it later in Settings</string>
+    <string name="camera_retry">Grant again</string>
+    <string name="camera_capture">Capturing…</string>
+    <string name="camera_timeout">Camera not responding, please pick from album instead</string>
+    <string name="camera_saved_no_editor">Photo saved, but opening the editor failed</string>
     <string name="gallery_cost_format">%1$d×%2$d · %3$d ms · %4$s</string>
     <string name="gallery_delete">Delete this record</string>
 
@@ -253,6 +257,9 @@
     <string name="lang_system">System default</string>
     <string name="lang_zh">简体中文</string>
     <string name="lang_en">English</string>
+    <string name="theme_system">System default</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
 
     <!-- About -->
     <string name="about_title">About</string>

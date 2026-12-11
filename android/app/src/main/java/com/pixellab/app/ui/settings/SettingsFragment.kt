@@ -62,10 +62,28 @@ class SettingsFragment : Fragment() {
             viewModel.setAutoShare(checked)
         }
 
-        // 深色模式开关：开 = 强制深色，关 = 强制浅色（首启默认跟随系统）
-        binding.swDarkMode.setOnCheckedChangeListener { _, checked ->
-            viewModel.setThemeMode(if (checked) "dark" else "light")
+        // 深色模式：三档（跟随系统 / 浅色 / 深色）
+        // themeKeys 与下拉项一一对应，避免用下标硬编码
+        val themeKeys = listOf("system", "light", "dark")
+        val themeLabels = listOf(
+            getString(R.string.theme_system),
+            getString(R.string.theme_light),
+            getString(R.string.theme_dark)
+        )
+        binding.spinnerTheme.adapter = ArrayAdapter(
+            requireContext(), android.R.layout.simple_spinner_dropdown_item, themeLabels
+        )
+        binding.spinnerTheme.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                if (themeKeys[pos] != viewModel.state.value.themeMode) {
+                    viewModel.setThemeMode(themeKeys[pos])
+                }
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) = Unit
         }
+        binding.spinnerTheme.setSelection(
+            themeKeys.indexOf(viewModel.state.value.themeMode).coerceAtLeast(0), false
+        )
 
         // 界面语言：跟随系统 / 中文 / English（AppCompat 的按应用语言 API，系统级生效）
         val langLabels = listOf(
@@ -110,12 +128,10 @@ class SettingsFragment : Fragment() {
                     binding.sliderEdge.value = s.editEdge.toFloat()
                     binding.swAutoShare.isChecked = s.autoShare
                     // 只有值真的不同才回写，避免"设 → 触发监听 → 再设"的回环
-                    val dark = when (s.themeMode) {
-                        "dark" -> true
-                        "light" -> false
-                        else -> isSystemNight()
+                    val themePos = themeKeys.indexOf(s.themeMode).coerceAtLeast(0)
+                    if (binding.spinnerTheme.selectedItemPosition != themePos) {
+                        binding.spinnerTheme.setSelection(themePos, false)
                     }
-                    if (binding.swDarkMode.isChecked != dark) binding.swDarkMode.isChecked = dark
                     val idx = filterKeys.indexOf(s.defaultFilter)
                     if (idx >= 0 && binding.spinnerFilter.selectedItemPosition != idx) {
                         binding.spinnerFilter.setSelection(idx, false)   // false：不触发回调循环
@@ -131,11 +147,6 @@ class SettingsFragment : Fragment() {
     }
 
     // ─────────── 语言切换 ───────────
-
-    /** 系统当前是否处于深色（themeMode = system 时用来摆开关位置） */
-    private fun isSystemNight(): Boolean =
-        (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-                android.content.res.Configuration.UI_MODE_NIGHT_YES
 
     /** 语言下拉的初始选中位（0 跟随系统 / 1 中文 / 2 English） */
     private fun currentLangIndex(): Int {

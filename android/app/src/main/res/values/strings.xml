@@ -17,6 +17,10 @@
     <string name="gallery_pick">从相册选图</string>
     <string name="gallery_camera">拍照</string>
     <string name="gallery_camera_denied">未授权相机，已降级为仅相册选图。可在设置里重新授权</string>
+    <string name="camera_retry">重新授权</string>
+    <string name="camera_capture">拍摄中…</string>
+    <string name="camera_timeout">相机无响应，请改用相册选图</string>
+    <string name="camera_saved_no_editor">照片已保存，打开编辑页失败</string>
     <string name="gallery_cost_format">%1$d×%2$d · %3$d ms · %4$s</string>
     <string name="gallery_delete">删除这条记录</string>
 
@@ -250,6 +254,9 @@
     <string name="lang_system">跟随系统</string>
     <string name="lang_zh">简体中文</string>
     <string name="lang_en">English</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
 
     <!-- 关于页 -->
     <string name="about_title">关于</string>
