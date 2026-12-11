@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PixelLab · 界面总览</title>
+<style>
+:root{
+  --brand:#4C5BD4;
+  --brand-soft:#EEF1FB;
+  --brand-line:#DDE3F7;
+  --teal:#12A594;
+  --teal-soft:#E8F6F3;
+  --ink:#101528;
+  --ink2:#2B3350;
+  --muted:#6B7490;
+  --line:#E3E7F2;
+  --bg:#F4F6FB;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-font-smoothing:antialiased}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+  background:var(--bg);color:var(--ink);line-height:1.6;
+}
+figure{margin:0}
+code{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace;font-size:.94em}
+
+/* ───────── 顶部 ───────── */
+.hero{
+  position:relative;overflow:hidden;
+  background:linear-gradient(115deg,#4C5BD4 0%,#4F63D8 36%,#1E9E96 76%,#12A594 100%);
+  color:#fff;padding:66px 0 78px;
+}
+.hero::after{content:"";position:absolute;right:-140px;top:-130px;width:470px;height:470px;border-radius:50%;background:rgba(255,255,255,.085)}
+.hero::before{content:"";position:absolute;left:-100px;bottom:-190px;width:380px;height:380px;border-radius:50%;background:rgba(255,255,255,.06)}
+.wrap{width:min(1180px,calc(100% - 64px));margin:0 auto;position:relative;z-index:1}
+.eyebrow{display:inline-block;font-size:11.5px;letter-spacing:.2em;font-weight:600;text-transform:uppercase;opacity:.84;margin-bottom:15px}
+.hero h1{font-size:45px;font-weight:700;letter-spacing:-.8px;line-height:1.18}
+.hero p{margin-top:15px;font-size:15.5px;max-width:620px;color:rgba(255,255,255,.89)}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:27px}
+.chip{font-size:12.5px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.26)}
+
+/* ───────── 吸顶分组导航 ───────── */
+.jump{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.93);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.jump-inner{display:flex;gap:4px;overflow-x:auto;padding:11px 0;scrollbar-width:none}
+.jump-inner::-webkit-scrollbar{display:none}
+.jump a{
+  flex:none;font-size:12.5px;font-weight:600;color:var(--muted);text-decoration:none;
+  padding:7px 13px;border-radius:999px;transition:background .2s,color .2s;
+}
+.jump a:hover{background:var(--brand-soft);color:var(--brand)}
+.jump a.on{background:var(--brand);color:#fff}
+.jump a i{font-style:normal;opacity:.62;margin-right:6px;font-variant-numeric:tabular-nums}
+.top{
+  position:fixed;right:26px;bottom:26px;z-index:40;width:42px;height:42px;border-radius:50%;
+  background:#fff;border:1px solid var(--line);box-shadow:0 8px 24px -8px rgba(16,21,40,.3);
+  display:none;place-items:center;cursor:pointer;color:var(--brand);font-size:17px;
+}
+.top.on{display:grid}
+
+/* ───────── 分组 ───────── */
+main{padding-bottom:96px}
+section{padding-top:66px;scroll-margin-top:70px}
+.sec-head{display:flex;align-items:flex-start;gap:18px;padding-bottom:2px}
+.sec-num{
+  flex:none;width:46px;height:46px;border-radius:13px;display:grid;place-items:center;
+  font-size:14.5px;font-weight:700;background:var(--brand-soft);color:var(--brand);border:1px solid var(--brand-line);
+  font-variant-numeric:tabular-nums;
+}
+.sec-num.teal{background:var(--teal-soft);color:var(--teal);border-color:#CFEDE7}
+.sec-title{font-size:22px;font-weight:700;letter-spacing:-.2px;line-height:1.35}
+.sec-desc{font-size:13.5px;color:var(--muted);margin-top:4px;max-width:900px}
+
+/* ───────── 栅格 ───────── */
+.grid{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:34px 26px;margin-top:30px;align-items:stretch;
+}
+.phone{cursor:zoom-in;align-self:start}
+.shot{
+  position:relative;border-radius:22px;overflow:hidden;background:#0E1220;border:1px solid var(--line);
+  box-shadow:0 2px 4px rgba(16,21,40,.05),0 14px 30px -14px rgba(16,21,40,.22);
+  transition:transform .28s cubic-bezier(.2,.7,.3,1),box-shadow .28s;
+}
+.shot img{display:block;width:100%;height:auto}
+.phone:hover .shot{transform:translateY(-6px);box-shadow:0 4px 8px rgba(16,21,40,.07),0 26px 44px -18px rgba(16,21,40,.3)}
+.phone:hover .shot::after{
+  content:"点击放大";position:absolute;right:10px;bottom:10px;font-size:11px;color:#fff;
+  padding:4px 9px;border-radius:999px;background:rgba(16,21,40,.62);
+}
+.cap{margin-top:13px}
+.cap h3{font-size:14.5px;font-weight:650;letter-spacing:-.1px}
+.cap p{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.58}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.tag{font-size:11px;padding:2.5px 8px;border-radius:6px;background:var(--brand-soft);color:var(--brand);font-weight:600}
+.tag.t{background:var(--teal-soft);color:#0B7F72}
+.tag.n{background:#F1F3F9;color:#646E8A;font-weight:500}
+
+/* ───────── 说明卡 ───────── */
+.note{
+  grid-column:span 2;display:flex;flex-direction:column;align-self:start;
+  background:#fff;border:1px solid var(--line);border-radius:20px;
+  padding:24px 26px 22px;position:relative;overflow:hidden;
+  box-shadow:0 1px 2px rgba(16,21,40,.03);
+}
+.note::before{content:"";position:absolute;left:0;top:0;width:100%;height:3px;background:linear-gradient(90deg,var(--brand),var(--teal))}
+.note.wide{grid-column:span 3}
+.note .k{font-size:11px;letter-spacing:.16em;font-weight:700;color:var(--brand);text-transform:uppercase}
+.note.wide .k{color:var(--teal)}
+.note h4{font-size:17px;font-weight:700;margin-top:8px;letter-spacing:-.2px}
+.note dl{margin-top:14px;display:grid;align-content:start;gap:14px}
+.note.wide dl{gap:12px}
+.note .row{display:flex;gap:12px;align-items:baseline;border-bottom:1px dashed #EDF0F7;padding-bottom:11px}
+.note .row:last-child{border-bottom:0;padding-bottom:0}
+.note dt{
+  flex:none;min-width:92px;font-size:12px;font-weight:650;color:var(--ink2);
+  font-family:"SFMono-Regular",Consolas,monospace;
+}
+.note dd{font-size:12.5px;color:var(--muted);line-height:1.5}
+.note .foot{
+  margin-top:auto;padding-top:18px;font-size:11.5px;color:#8A93AB;
+  border-top:1px solid #F0F2F8;line-height:1.55;
+}
+.note .foot b{color:var(--ink2);font-weight:600}
+
+/* ───────── 页脚 ───────── */
+footer{border-top:1px solid var(--line);padding:30px 0 46px;font-size:12.5px;color:var(--muted)}
+footer b{color:var(--ink2);font-weight:600}
+
+/* ───────── 灯箱 ───────── */
+.lb{position:fixed;inset:0;z-index:99;display:none;background:rgba(9,12,22,.92);align-items:center;justify-content:center;padding:40px}
+.lb.on{display:flex}
+.lb img{max-height:calc(100vh - 80px);max-width:min(470px,100%);border-radius:16px;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.lb .x{
+  position:absolute;top:26px;right:34px;width:40px;height:40px;border-radius:50%;
+  display:grid;place-items:center;font-size:20px;color:#fff;cursor:pointer;
+  background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);
+}
+.lb .x:hover{background:rgba(255,255,255,.22)}
+.lb .arrow{
+  position:absolute;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:50%;
+  display:grid;place-items:center;font-size:24px;color:#fff;cursor:pointer;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);user-select:none;
+}
+.lb .arrow:hover{background:rgba(255,255,255,.2)}
+.lb .arrow.prev{left:34px}
+.lb .arrow.next{right:34px}
+.lb .count{
+  position:absolute;bottom:28px;left:50%;transform:translateX(-50%);
+  font-size:12px;letter-spacing:.1em;color:rgba(255,255,255,.72);font-variant-numeric:tabular-nums;
+}
+
+@media (max-width:1080px){
+  .grid{grid-template-columns:repeat(3,1fr)}
+  .note,.note.wide{grid-column:span 3}
+}
+@media (max-width:700px){
+  .hero{padding:46px 0 54px}
+  .hero h1{font-size:31px}
+  .wrap{width:calc(100% - 36px)}
+  .grid{grid-template-columns:repeat(2,1fr);gap:24px 14px}
+  .note,.note.wide{grid-column:span 2;padding:22px}
+  .sec-title{font-size:19px}
+  .note dl,.note.wide dl{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="wrap">
+    <span class="eyebrow">PixelLab · UI Overview</span>
+    <h1>界面总览</h1>
+    <p>五个主页面、一个全局悬浮助手、一个卷积滑窗演示。截图取自真机运行，1080×2400，点击任意一张可放大。</p>
+    <div class="chips">
+      <span class="chip">5 个主页面</span>
+      <span class="chip">14 张跑机截图</span>
+      <span class="chip">26 个滤镜</span>
+      <span class="chip">9 项量化指标</span>
+      <span class="chip">0 次网络请求</span>
+    </div>
+  </div>
+</div>
+
+<nav class="jump">
+  <div class="wrap jump-inner">
+    <a href="#s-gallery" class="on"><i>01</i>图库</a>
+    <a href="#s-editor"><i>02</i>编辑</a>
+    <a href="#s-stats"><i>03</i>统计</a>
+    <a href="#s-batch"><i>04</i>批量</a>
+    <a href="#s-demo"><i>05</i>演示</a>
+    <a href="#s-settings"><i>06</i>设置与助手</a>
+  </div>
+</nav>
+
+<main>
+  <div class="wrap">
+
+    <!-- ═══ 01 图库 ═══ -->
+    <section id="s-gallery">
+      <div class="sec-head">
+        <div class="sec-num">01</div>
+        <div>
+          <div class="sec-title">图库 · 最近处理</div>
+          <div class="sec-desc">渐变横幅下是处理记录流，每条给出分辨率、耗时、时间与滤镜标签；底部固定的两个入口是「从相册选图」与「拍照」。</div>
+        </div>
+      </div>
+      <div class="grid">
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-打开界面-20261204.png" alt="图库主界面"></div>
+          <figcaption class="cap">
+            <h3>主界面</h3>
+            <p>记录倒序排列，缩略图 + 滤镜标签 + 尺寸 / 耗时 / 时间三行元信息。</p>
+            <div class="tags"><span class="tag">渐变横幅</span><span class="tag t">5 项导航</span></div>
+          </figcaption>
+        </figure>
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-UIv9-多选模式.png" alt="多选模式"></div>
+          <figcaption class="cap">
+            <h3>多选模式</h3>
+            <p>长按进入批量选择，顶部替换为「已选 N 张」，右侧出现删除所选与取消。</p>
+            <div class="tags"><span class="tag">批量入口</span><span class="tag n">状态栏替换</span></div>
+          </figcaption>
+        </figure>
+        <aside class="note">
+          <div class="k">Reading</div>
+          <h4>一条记录里有什么</h4>
+          <dl>
+            <div class="row"><dt>缩略图</dt><dd>处理结果落盘生成，列表按需解码，不占用原图内存</dd></div>
+            <div class="row"><dt>滤镜标签</dt><dd>名称取自 FilterCatalog，颜色随分类区分</dd></div>
+            <div class="row"><dt>三行元信息</dt><dd>分辨率 · 耗时 ms · 处理时间</dd></div>
+            <div class="row"><dt>三种操作</dt><dd>点击进编辑 · 长按进多选 · 右侧垃圾桶删单条</dd></div>
+            <div class="row"><dt>排序</dt><dd>createdAt 倒序，最新一次处理永远在最上面</dd></div>
+          </dl>
+          <div class="foot">横幅文字沿用产品定位：<b>拍照 / 选图 → 滤镜 → 保存</b>，历史记录都在这一页。</div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ═══ 02 编辑 ═══ -->
+    <section id="s-editor">
+      <div class="sec-head">
+        <div class="sec-num">02</div>
+        <div>
+          <div class="sec-title">编辑 · 滤波与几何变换</div>
+          <div class="sec-desc">顶部是处理前 / 后的同屏对比，中部是 26 个滤镜 chip 与三条滑杆，底部三行动作：几何、应用、分析。</div>
+        </div>
+      </div>
+      <div class="grid">
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-UIv9-编辑页-新控件.png" alt="编辑页"></div>
+          <figcaption class="cap">
+            <h3>编辑页</h3>
+            <p>左右拖动分割线做同屏对比；滤镜强度 0–100%，亮度 / 对比度独立可调。</p>
+            <div class="tags"><span class="tag">滑杆吸附</span><span class="tag t">对比滑块</span></div>
+          </figcaption>
+        </figure>
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-UIv7-对比滑块.png" alt="高斯模糊对比"></div>
+          <figcaption class="cap">
+            <h3>算法对比示例</h3>
+            <p>高斯模糊应用后拖动分割线，左侧原图、右侧处理结果同步裁切。</p>
+            <div class="tags"><span class="tag">同屏对比</span><span class="tag n">高斯 3×3</span></div>
+          </figcaption>
+        </figure>
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-UIv9-Otsu二值化.png" alt="自动二值化"></div>
+          <figcaption class="cap">
+            <h3>自动二值化结果</h3>
+            <p>横幅上直接标出尺寸、耗时与所用算法；处理前后纵向排布便于核对。</p>
+            <div class="tags"><span class="tag t">Otsu 阈值</span><span class="tag n">135 ms</span></div>
+          </figcaption>
+        </figure>
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-UIv9-RGB三通道.png" alt="量化指标对比"></div>
+          <figcaption class="cap">
+            <h3>处理前后量化对比</h3>
+            <p>灰度均值、标准差、信息熵等指标逐项对照，RGB 三条直方图叠加绘制。</p>
+            <div class="tags"><span class="tag">9 项指标</span><span class="tag n">RGB 叠加</span></div>
+          </figcaption>
+        </figure>
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-UIv3-全屏查看器.png" alt="全屏查看器"></div>
+          <figcaption class="cap">
+            <h3>全屏查看</h3>
+            <p>点图放大进入沉浸查看，支持双击放大与手势拖移，底部保留结果说明。</p>
+            <div class="tags"><span class="tag">双指缩放</span><span class="tag n">沉浸模式</span></div>
+          </figcaption>
+        </figure>
+        <aside class="note wide">
+          <div class="k">Interaction</div>
+          <h4>三条滑杆，三行动作</h4>
+          <dl>
+            <div class="row"><dt>滤镜强度</dt><dd>0–100%，与原核按比例混合，默认全强度</dd></div>
+            <div class="row"><dt>亮度 / 对比度</dt><dd>点操作，0 为原图，不参与邻域计算</dd></div>
+            <div class="row"><dt>比例</dt><dd>1:1 / 4:3 / 16:9，居中裁切后重算</dd></div>
+            <div class="row"><dt>撤销</dt><dd>深度 5，压栈的是位图引用 + 参数快照，不复制像素</dd></div>
+            <div class="row"><dt>幂等</dt><dd>同参数重复点「应用」直接跳过，零开销</dd></div>
+            <div class="row"><dt>并发</dt><dd>新任务启动前取消上一个，避免全图卷积排队</dd></div>
+          </dl>
+          <div class="foot">底部三行依次是：<b>比例 / 旋转</b> · <b>应用滤镜 / 撤销 / 还原</b> · <b>文字识别 / 保存到历史</b>；悬浮球常驻右下角。</div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ═══ 03 统计 ═══ -->
+    <section id="s-stats">
+      <div class="sec-head">
+        <div class="sec-num teal">03</div>
+        <div>
+          <div class="sec-title">统计 · 指标与性能</div>
+          <div class="sec-desc">把「滤镜有没有效果」变成可读的数字：指标表、RGB 分布、按滤镜聚合的性能排行，以及 EXIF 元数据。</div>
+        </div>
+      </div>
+      <div class="grid">
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-uiv10-统计页-RGB与排行榜.png" alt="统计页"></div>
+          <figcaption class="cap">
+            <h3>统计页</h3>
+            <p>上段指标表（最亮 / 最暗、中位数、众数、信息熵、过曝与欠曝率），下段三通道柱状图与滤镜耗时排行。</p>
+            <div class="tags"><span class="tag">信息熵</span><span class="tag t">性能排行</span></div>
+          </figcaption>
+        </figure>
+        <aside class="note wide">
+          <div class="k">Metrics</div>
+          <h4>九项指标，一张表读完</h4>
+          <dl>
+            <div class="row"><dt>灰度均值 μ</dt><dd>整体明暗，直接反映曝光倾向</dd></div>
+            <div class="row"><dt>标准差 σ</dt><dd>灰度离散度，可当作对比度读数</dd></div>
+            <div class="row"><dt>最亮 / 最暗</dt><dd>实际取到的极值，判断是否被截断</dd></div>
+            <div class="row"><dt>中位数 / 众数</dt><dd>抗离群的中位水平与出现最多的灰度</dd></div>
+            <div class="row"><dt>信息熵</dt><dd>bit/像素，0–8，越高细节越丰富</dd></div>
+            <div class="row"><dt>过曝率 &gt;245</dt><dd>接近纯白的像素占比</dd></div>
+            <div class="row"><dt>欠曝率 &lt;10</dt><dd>接近纯黑的像素占比</dd></div>
+            <div class="row"><dt>R / G / B 均值</dt><dd>三通道各自平均，判断偏色</dd></div>
+          </dl>
+          <div class="foot">直方图用 <b>对数刻度</b>，否则一个尖峰会把其余压平；横轴 <b>每 4 级灰度合并一档</b>，柱状图才不会碎成噪点。性能排行按滤镜名聚合历史记录，柱长 = 平均耗时，右侧标 ms 与次数。</div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ═══ 04 批量 ═══ -->
+    <section id="s-batch">
+      <div class="sec-head">
+        <div class="sec-num">04</div>
+        <div>
+          <div class="sec-title">批量 · 后台队列</div>
+          <div class="sec-desc">一次最多 9 张，任务交给 WorkManager，退出页面也不中断；完成后回到通知栏汇报成功 / 失败计数。</div>
+        </div>
+      </div>
+      <div class="grid">
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-UIv7-批量页-横幅与空态.png" alt="批量页"></div>
+          <figcaption class="cap">
+            <h3>批量页</h3>
+            <p>先选批处理滤镜，再多选图片；未选图时按钮置灰，空态给出操作提示。</p>
+            <div class="tags"><span class="tag">最多 9 张</span><span class="tag n">空态设计</span></div>
+          </figcaption>
+        </figure>
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-UIv9-系统通知.png" alt="完成通知"></div>
+          <figcaption class="cap">
+            <h3>完成通知</h3>
+            <p>「批量处理完成 · 成功 1 / 共 1 张，已存入历史记录」，计数由任务本身上报。</p>
+            <div class="tags"><span class="tag t">WorkManager</span><span class="tag n">进度上报</span></div>
+          </figcaption>
+        </figure>
+        <aside class="note">
+          <div class="k">Pipeline</div>
+          <h4>队列怎么跑</h4>
+          <dl>
+            <div class="row"><dt>载体</dt><dd>CoroutineWorker，生命周期不依赖界面，退出页面照样跑完</dd></div>
+            <div class="row"><dt>进度</dt><dd>setProgress 同时喂给页面与通知栏，回到页面仍能看到进度</dd></div>
+            <div class="row"><dt>调度</dt><dd>计算留在 Default 池，落盘与写库切到 IO 池，互不抢占</dd></div>
+            <div class="row"><dt>容错</dt><dd>单张解码失败只让失败数 +1，其余继续，不中断整批</dd></div>
+            <div class="row"><dt>上限</dt><dd>单批 9 张，避免一次解码把峰值内存推高</dd></div>
+            <div class="row"><dt>落库</dt><dd>结束时写一条带 batch 标记的记录，统计页可单独筛出</dd></div>
+            <div class="row"><dt>通知</dt><dd>完成后汇报「成功 N / 共 M 张」，点开回到图库</dd></div>
+          </dl>
+          <div class="foot">队列不持有 Activity 引用，中途旋转屏幕或切到别的页面都不会丢任务；重复入队由唯一任务名去重。</div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ═══ 05 演示 ═══ -->
+    <section id="s-demo">
+      <div class="sec-head">
+        <div class="sec-num teal">05</div>
+        <div>
+          <div class="sec-title">卷积滑窗演示</div>
+          <div class="sec-desc">把 3×3 卷积拆成一格一格的滑动：左原图、右结果，下方实时给出当前像素的乘加算式。</div>
+        </div>
+      </div>
+      <div class="grid">
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-uiv10-卷积演示页.png" alt="卷积演示"></div>
+          <figcaption class="cap">
+            <h3>滑窗总览</h3>
+            <p>原图与结果并排，红框标出当前 3×3 窗口，绿框标出正在计算的输出像素。</p>
+            <div class="tags"><span class="tag">3×3 窗口</span><span class="tag n">逐格推进</span></div>
+          </figcaption>
+        </figure>
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-uiv10-卷积演示页-单步.png" alt="卷积单步"></div>
+          <figcaption class="cap">
+            <h3>单步算式</h3>
+            <p><code>out(2,1) = 0×79 − 0×59 + 5×79 − 0×98 − 0×79 = 80</code>，权重与像素逐项对应。</p>
+            <div class="tags"><span class="tag t">可解释</span><span class="tag n">单步 / 播放</span></div>
+          </figcaption>
+        </figure>
+        <aside class="note">
+          <div class="k">Step by step</div>
+          <h4>一格一格算</h4>
+          <dl>
+            <div class="row"><dt>选框</dt><dd>红框 = 当前 3×3 窗口，绿框 = 正在算的输出像素</dd></div>
+            <div class="row"><dt>步长</dt><dd>stride = 1，逐格右移，行末回到下一行行首</dd></div>
+            <div class="row"><dt>边界</dt><dd>边缘复制（clamp）而不是补零，避免四周出现暗边</dd></div>
+            <div class="row"><dt>节奏</dt><dd>播放 500 ms / 格，单步模式停在当前格可逐项核对</dd></div>
+            <div class="row"><dt>算式</dt><dd>九项乘加逐条展开，本质就是卷积核的滑动点积</dd></div>
+            <div class="row"><dt>收敛</dt><dd>加完再 clamp 回 0–255，负数与溢出都在这一步处理</dd></div>
+          </dl>
+          <div class="foot">演示用的梯度核与真实滤镜共用同一份权重表，所以这里看到的每一步，就是边缘检测在跑的每一步。</div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ═══ 06 设置与助手 ═══ -->
+    <section id="s-settings">
+      <div class="sec-head">
+        <div class="sec-num">06</div>
+        <div>
+          <div class="sec-title">设置 · 悬浮助手</div>
+          <div class="sec-desc">设置页承载默认滤镜、编辑最长边与历史清理；悬浮球常驻在四个页面之上，随时问「这个滤镜怎么算」。</div>
+        </div>
+      </div>
+      <div class="grid">
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-UIv7-设置页-横幅.png" alt="设置页"></div>
+          <figcaption class="cap">
+            <h3>设置页</h3>
+            <p>默认滤镜、编辑最长边（越大越清晰 / 越小越快）、保存后生成分享卡片，以及清空历史。</p>
+            <div class="tags"><span class="tag">DataStore</span><span class="tag n">640–2048 px</span></div>
+          </figcaption>
+        </figure>
+        <figure class="phone">
+          <div class="shot"><img src="pixellab-UIv5-悬浮窗对话.png" alt="悬浮助手"></div>
+          <figcaption class="cap">
+            <h3>悬浮助手</h3>
+            <p>不打断当前操作，浮在任意页面上问答；回答直接落到具体实现与公式。</p>
+            <div class="tags"><span class="tag t">全局浮窗</span><span class="tag n">离线规则</span></div>
+          </figcaption>
+        </figure>
+        <aside class="note">
+          <div class="k">Preferences</div>
+          <h4>DataStore 里存了什么</h4>
+          <dl>
+            <div class="row"><dt>default_filter</dt><dd>默认滤镜，缺省 SHARPEN，进编辑页即选中</dd></div>
+            <div class="row"><dt>edit_max_edge</dt><dd>编辑最长边，默认 1280，范围 640–2048</dd></div>
+            <div class="row"><dt>auto_share</dt><dd>保存后自动生成分享卡片，省去再点一次</dd></div>
+            <div class="row"><dt>theme_mode</dt><dd>system / light / dark，启动前读取，避免闪白</dd></div>
+            <div class="row"><dt>pinned_filters</dt><dd>置顶滤镜，逗号串保序，列表头部优先展示</dd></div>
+            <div class="row"><dt>历史</dt><dd>「清空全部历史」同时删记录与文件，不可撤销</dd></div>
+          </dl>
+          <div class="foot">设置项都是 Flow，改完编辑页与图库立刻跟随，不需要重启；<b>最长边</b>同时决定解码尺寸，也就直接决定了滤波耗时。</div>
+        </aside>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <b>PixelLab</b> · 端上图像处理工作台 &nbsp;·&nbsp; 截图 1080×2400 &nbsp;·&nbsp; 5 个主页面 + 悬浮助手 + 卷积演示 &nbsp;·&nbsp; 全部处理在设备本地完成
+  </div>
+</footer>
+
+<div class="lb" id="lb">
+  <div class="x" id="lbx">×</div>
+  <div class="arrow prev" id="lbprev">‹</div>
+  <img id="lbi" src="" alt="">
+  <div class="arrow next" id="lbnext">›</div>
+  <div class="count" id="lbcount"></div>
+</div>
+<div class="top" id="top">↑</div>
+
+<script>
+(function(){
+  var lb=document.getElementById('lb'),lbi=document.getElementById('lbi'),lbcount=document.getElementById('lbcount');
+  var imgs=Array.prototype.slice.call(document.querySelectorAll('.shot img')),cur=0;
+  function show(i){
+    cur=(i+imgs.length)%imgs.length;
+    lbi.src=imgs[cur].getAttribute('src');
+    lbi.alt=imgs[cur].alt;
+    lbcount.textContent=(cur+1)+' / '+imgs.length;
+  }
+  imgs.forEach(function(img,i){
+    img.addEventListener('click',function(e){e.stopPropagation();show(i);lb.classList.add('on');});
+  });
+  function close(){lb.classList.remove('on');lbi.src='';}
+  document.getElementById('lbx').addEventListener('click',close);
+  document.getElementById('lbprev').addEventListener('click',function(e){e.stopPropagation();show(cur-1);});
+  document.getElementById('lbnext').addEventListener('click',function(e){e.stopPropagation();show(cur+1);});
+  lb.addEventListener('click',function(e){if(e.target===lb)close();});
+  document.addEventListener('keydown',function(e){
+    if(!lb.classList.contains('on'))return;
+    if(e.key==='Escape')close();
+    else if(e.key==='ArrowLeft')show(cur-1);
+    else if(e.key==='ArrowRight')show(cur+1);
+  });
+
+  /* 吸顶导航高亮 */
+  var links=Array.prototype.slice.call(document.querySelectorAll('.jump a'));
+  var secs=links.map(function(a){return document.querySelector(a.getAttribute('href'));});
+  function onScroll(){
+    var y=window.scrollY+120,active=0;
+    secs.forEach(function(sec,i){if(sec&&sec.offsetTop<=y)active=i;});
+    links.forEach(function(a,i){a.classList.toggle('on',i===active);});
+    document.getElementById('top').classList.toggle('on',window.scrollY>500);
+  }
+  window.addEventListener('scroll',onScroll,{passive:true});onScroll();
+  document.getElementById('top').addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'});});
+})();
+</script>
+</body>
+</html>
