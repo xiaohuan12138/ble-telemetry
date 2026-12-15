@@ -2,6 +2,21 @@
 
 Android 图像信号处理工具 —— 核心算法纯手写，不依赖任何第三方图像处理库。
 
+## 两个交付版本
+
+按验收要求交付**两个版本**，各自可独立编译、独立安装、独立运行：
+
+| 版本 | 位置 | 内容 | 构建 |
+|---|---|---|---|
+| **基础版**（仅主 App） | `basic/` | 只有 `:app`，不含伴生模块；主 App 全部核心功能完整保留 | `cd basic && ./gradlew :app:assembleDebug` |
+| **加强版**（主 App + 伴生模块） | `android/` | `:app` + `:companion` 两个可分别安装的 App，通过 `PhotoProvider` 数据打通 | `cd android && ./gradlew :app:assembleDebug :companion:assembleDebug` |
+
+基础版不是功能阉割：26 滤镜、参数快照模型、分块并行、配方链、端上 OCR、
+WorkManager 批量、直方图统计、卷积演示、AI 助手这些主 App 能力与加强版完全一致，
+差别只在**是否附带伴生模块**。两版差异对照见 `basic/README.md`。
+
+版本标签：`v1.0-basic`（基础版）、`v2.0-full`（加强版）。
+
 ## 功能
 
 | 模块 | 说明 |
@@ -72,7 +87,7 @@ sdk.dir=/path/to/Android/sdk
 
 ## 单元测试
 
-共 **71 项**，全部通过（`./gradlew :app:testDebugUnitTest`）：
+共 **78 项**，全部通过（`./gradlew :app:testDebugUnitTest`）：
 
 | 测试类 | 项数 | 覆盖内容 |
 |---|---|---|
@@ -83,6 +98,7 @@ sdk.dir=/path/to/Android/sdk
 | `FrequencyFiltersTest` | 6 | FFT 低通 / 高通的保留与抑制性质 |
 | `HistogramTest` | 6 | 直方图匹配的分布性质（自匹配近似恒等、亮暗参考方向正确） |
 | `RecipeChainTest` | 3 | 配方链 JSON 往返 / 空链 / 中文摘要 |
+| `AssistantBrainTest` | 7 | 离线问答关键词匹配（误触词排除、长度加权计分、默认引导） |
 
 `ParallelEquivalenceTest` 是"分块并行不改变算法语义"的量化证据：同一随机输入，
 串行整图算一遍、按行分块并行算一遍，逐元素 `assertArrayEquals`。

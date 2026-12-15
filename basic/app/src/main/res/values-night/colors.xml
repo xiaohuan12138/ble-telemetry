@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  深色模式色板（values-night）：只覆盖"会变"的槽位，键名与 values/colors.xml 完全一致。
+  Android 会按 -night 限定符自动选择，布局与代码一行都不用改——
+  这也是"主题集中在 colors.xml"的直接收益。
+  主色在深底上要提亮（靛紫 500 → 300 档），否则对比度不足。
+-->
+<resources>
+    <color name="primary">#FF8E9BFF</color>
+    <color name="primary_variant">#FF6B7BF5</color>
+    <color name="secondary">#FF4DD0C4</color>
+
+    <!-- 语义色：深底下降低饱和、提高亮度 -->
+    <color name="success">#FF66BB6A</color>
+    <color name="warning">#FFFFCA28</color>
+    <color name="danger">#FFEF5350</color>
+    <color name="disabled">#FF4A4A52</color>
+
+    <!-- 中性色：页面比卡片更暗，卡片才"浮"起来 -->
+    <color name="bg_page">#FF111116</color>
+    <color name="bg_card">#FF1C1C23</color>
+    <color name="text_primary">#E6FFFFFF</color>
+    <color name="text_secondary">#99FFFFFF</color>
+    <color name="divider">#1FFFFFFF</color>
+
+    <color name="tag_before">#FF9E9E9E</color>
+    <color name="tag_after">#FF8E9BFF</color>
+
+    <color name="histogram_bar">#FF8E9BFF</color>
+    <color name="histogram_grid">#26FFFFFF</color>
+
+    <color name="progress_done">#FF66BB6A</color>
+    <color name="progress_pending">#FF4A4A52</color>
+
+    <color name="primary_tint_bg">#FF262635</color>
+
+    <!-- 启动图标底色不随主题变（系统图标位），保持与 values 一致 -->
+    <color name="ic_launcher_background">#FF303F9F</color>
+</resources>

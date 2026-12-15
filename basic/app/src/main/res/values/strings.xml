@@ -1,0 +1,284 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">像素工坊</string>
+
+    <!-- 底部导航 -->
+    <string name="tab_gallery">图库</string>
+    <string name="tab_batch">批量</string>
+    <string name="tab_stats">统计</string>
+    <string name="tab_settings">设置</string>
+
+    <!-- 图库页 -->
+    <string name="gallery_title">最近处理</string>
+    <string name="gallery_subtitle">拍照 / 选图 → 滤镜 → 保存，处理历史都在这里</string>
+    <string name="gallery_empty_title">还没有处理记录</string>
+    <string name="gallery_empty_hint">点下方按钮拍照或从相册选一张图开始</string>
+    <string name="gallery_empty_shoot">去拍一张</string>
+    <string name="gallery_pick">从相册选图</string>
+    <string name="gallery_camera">拍照</string>
+    <string name="gallery_camera_denied">未授权相机，已降级为仅相册选图。可在设置里重新授权</string>
+    <string name="camera_retry">重新授权</string>
+    <string name="camera_capture">拍摄中…</string>
+    <string name="camera_timeout">相机无响应，请改用相册选图</string>
+    <string name="camera_saved_no_editor">照片已保存，打开编辑页失败</string>
+    <string name="gallery_cost_format">%1$d×%2$d · %3$d ms · %4$s</string>
+    <string name="gallery_delete">删除这条记录</string>
+
+    <!-- 图库：搜索 / 筛选 / 收藏 -->
+    <string name="gallery_search_hint">搜索滤镜名或识别文字</string>
+    <string name="gallery_star">收藏</string>
+    <string name="gallery_filter">筛选</string>
+    <string name="gallery_filter_all">全部滤镜</string>
+    <string name="gallery_filter_title">按滤镜筛选</string>
+    <string name="gallery_no_match_title">没有匹配的记录</string>
+    <string name="gallery_no_match_hint">换个关键词，或点「筛选」恢复全部</string>
+
+    <!-- 编辑页 -->
+    <string name="editor_title">编辑</string>
+    <string name="label_before">处理前</string>
+    <string name="label_after">处理后</string>
+    <string name="filter_pick">选滤镜</string>
+    <string name="action_apply">应用滤镜</string>
+    <string name="action_rotate">旋转 90°</string>
+    <string name="action_crop_1_1">1:1</string>
+    <string name="action_crop_4_3">4:3</string>
+    <string name="action_crop_16_9">16:9</string>
+    <string name="action_ocr">文字识别</string>
+    <string name="action_save">保存到历史</string>
+    <string name="action_share_card">生成分享卡片</string>
+    <string name="action_reset">还原</string>
+    <string name="action_undo">撤销</string>
+    <string name="editor_processing">处理中…（Dispatchers.Default 并行计算）</string>
+    <string name="editor_ocr_running">识别中…</string>
+    <string name="editor_ocr_result">识别结果</string>
+    <string name="editor_ocr_empty">没识别到文字</string>
+    <string name="editor_saved">已保存到历史 ✓</string>
+    <string name="editor_share_action">分享</string>
+    <string name="editor_share_ready">分享卡片已生成</string>
+    <string name="editor_banner_subtitle">卷积滤镜 · 几何变换 · 离线文字识别</string>
+    <string name="editor_cost_idle">未处理</string>
+    <string name="editor_cost_format">%1$d ms</string>
+    <string name="editor_viewer_hint">点按图片放大查看（捏合 / 双击 / 鼠标滚轮缩放）</string>
+    <string name="editor_viewer_caption">%1$s · %2$s</string>
+    <string name="editor_compare_title">滑动对比</string>
+    <string name="editor_compare_hint">左右拖动分割线，同屏对比处理前后</string>
+    <string name="editor_strength_label">滤镜强度</string>
+    <string name="editor_brightness_label">亮度</string>
+    <string name="editor_contrast_label">对比度</string>
+
+    <!-- 算法横向对比 / 自定义核 / PDF 导出 -->
+    <string name="action_compare">算法对比</string>
+    <string name="action_export_pdf">导出 PDF</string>
+    <string name="compare_title">算法横向对比</string>
+    <string name="compare_subtitle">同一张图 × 四个滤波，结果与耗时同屏</string>
+    <string name="compare_cost_format">%1$s · %2$d ms</string>
+    <string name="compare_running">计算中 %1$d/4…</string>
+    <string name="kernel_title">自定义卷积核</string>
+    <string name="kernel_subtitle">输入 9 个权重（行优先），负数、小数都可以</string>
+    <string name="kernel_apply">用这个核处理</string>
+    <string name="kernel_hint">恒等核=不动；中心 9、邻居 -1 = 深度锐化；全 1/9 = 均值模糊</string>
+    <string name="kernel_invalid">请输入全部 9 个数字</string>
+    <string name="pdf_ready">PDF 报告已生成</string>
+    <string name="pdf_fail">PDF 生成失败</string>
+
+    <!-- 滤镜配方链 -->
+    <string name="action_recipe_add">加入配方</string>
+    <string name="action_recipe_apply">执行配方链</string>
+    <string name="editor_recipe_empty">配方链是空的：调好参数点「应用」看效果，满意就点「加入配方」攒步骤</string>
+    <string name="editor_recipe_added">已加入第 %1$d 步：%2$s</string>
+    <string name="editor_recipe_applied">配方链执行完毕：%1$d 步，共 %2$d ms</string>
+    <string name="editor_recipe_chain">当前链（%1$d 步）：</string>
+
+    <!-- OCR 结果导出 -->
+    <string name="ocr_copy">复制文本</string>
+    <string name="ocr_export">导出 TXT</string>
+    <string name="ocr_copied">文字已复制到剪贴板</string>
+    <string name="ocr_exported">文字已导出为 TXT</string>
+
+    <!-- 风格预设 / 配方保存 -->
+    <string name="action_style_preset">风格预设</string>
+    <string name="action_recipe_save">保存配方</string>
+    <string name="style_preset_title">选择风格预设</string>
+    <string name="style_preset_applied">已套用风格：%1$s</string>
+    <string name="recipe_save_title">保存配方</string>
+    <string name="recipe_save_hint">给这条配方链起个名字（如：人像柔光）</string>
+    <string name="recipe_saved">配方已保存：%1$s</string>
+    <string name="recipe_save_empty">配方链为空，先「加入配方」攒几步再保存</string>
+
+    <!-- 滤镜搜索 / 分类 -->
+    <string name="filter_search_hint">搜索滤镜（如 canny / 双边）</string>
+    <string name="filter_cat_all">全部</string>
+    <string name="filter_cat_pinned">常用</string>
+    <string name="filter_pin_on">已置顶「%1$s」</string>
+    <string name="filter_pin_off">已取消置顶「%1$s」</string>
+    <string name="filter_pin_hint">长按芯片可置顶到「常用」</string>
+    <string name="filter_no_result">没有匹配的滤镜</string>
+
+    <!-- 配方库 -->
+    <string name="action_recipe_lib">配方库</string>
+    <string name="recipe_lib_title">配方库</string>
+    <string name="recipe_lib_empty">配方库是空的，先攒几步再「保存配方」</string>
+    <string name="recipe_lib_loaded">已载入配方：%1$s</string>
+    <string name="recipe_lib_clear">清空配方库</string>
+    <string name="recipe_lib_clear_confirm">将删除全部 %1$d 条配方，确定？</string>
+    <string name="recipe_steps_fmt">%1$s（%2$d 步）</string>
+
+    <!-- 图片标注（文字 / 涂鸦 / 马赛克） -->
+    <string name="action_annotate">图片标注</string>
+    <string name="action_nine_grid">九宫格切图</string>
+    <string name="action_mask_faces">人脸打码</string>
+    <string name="action_qr">二维码识别</string>
+    <string name="action_hist_match">色调迁移</string>
+    <string name="hist_match_chooser">选择参考图（迁移它的色调）</string>
+    <string name="hist_match_done">已按参考图迁移色调</string>
+    <string name="mask_faces_none">没检测到人脸，原图未改动</string>
+    <string name="mask_faces_done">已为 %1$d 张人脸打码</string>
+    <string name="qr_none">没识别到二维码 / 条码</string>
+    <string name="qr_result_title">识别到的内容</string>
+    <string name="qr_copy">复制内容</string>
+    <string name="qr_copied">已复制到剪贴板</string>
+    <string name="nine_grid_failed">这张图太小，切不出九宫格</string>
+    <string name="nine_grid_chooser">分享九宫格</string>
+
+    <!-- 批量报告 -->
+    <string name="batch_export_report">导出整批 PDF 报告</string>
+    <string name="batch_report_empty">还没有批量处理记录</string>
+    <string name="annotate_title">图片标注</string>
+    <string name="annotate_hint">文字：点一下落字 · 涂鸦：拖动画线 · 马赛克：涂抹遮挡</string>
+    <string name="annotate_mode_text">文字</string>
+    <string name="annotate_mode_draw">涂鸦</string>
+    <string name="annotate_mode_mosaic">马赛克</string>
+    <string name="annotate_undo">撤销</string>
+    <string name="annotate_text_hint">输入标注文字</string>
+    <string name="annotate_empty">还没有任何标注</string>
+    <string name="annotate_applied">标注已应用</string>
+    <string name="annotate_apply">应用标注</string>
+    <string name="editor_busy">正在处理，稍等片刻再标注</string>
+    <string name="action_cancel">取消</string>
+
+    <!-- 导出格式选择 -->
+    <string name="export_format_title">选择导出格式</string>
+    <string name="export_format_png">PNG（无损，文件大）</string>
+    <string name="export_format_jpg">JPEG（有损，兼容性最好）</string>
+    <string name="export_format_webp">WebP（有损，体积最小）</string>
+
+    <!-- 卷积滑窗演示页 -->
+    <string name="tab_demo">演示</string>
+    <string name="demo_title">卷积滑窗演示</string>
+    <string name="demo_subtitle">3×3 窗口逐像素滑动，右侧同步显示计算式与结果</string>
+    <string name="demo_play">播放</string>
+    <string name="demo_pause">暂停</string>
+    <string name="demo_step">单步</string>
+    <string name="demo_reset">复位</string>
+    <string name="demo_kernel_label">当前卷积核（锐化）</string>
+    <string name="demo_expr_label">当前像素计算式</string>
+
+    <!-- 滤镜性能排行榜 -->
+    <string name="stats_board_title">滤镜性能排行榜</string>
+    <string name="stats_board_hint">历史记录按滤镜聚合：柱长 = 平均耗时，右侧 = 平均 ms · 次数</string>
+    <string name="stats_board_empty">还没有带耗时数据的历史记录</string>
+
+    <!-- 浮窗 AI 助手 -->
+    <string name="assist_title">小像素助手</string>
+    <string name="assist_subtitle">离线问答 · 边操作边提问</string>
+    <string name="assist_greeting">你好！我是像素工坊的内置助手 🤖\n滤镜原理、使用步骤、保存分享……任何问题直接问我。</string>
+    <string name="assist_input_hint">输入你的问题，比如：高斯模糊是什么原理？</string>
+    <string name="assist_send">发送</string>
+    <string name="assist_ball_desc">AI 助手浮窗</string>
+    <string name="assist_close">收起助手</string>
+
+    <!-- 批量页 -->
+    <string name="batch_title">批量处理</string>
+    <string name="batch_banner_subtitle">多选 → 选滤镜 → 后台整批套用</string>
+    <string name="batch_empty_title">还没有批处理任务</string>
+    <string name="batch_empty_hint">点上方“多选图片”，一次最多 9 张整批套滤镜</string>
+    <string name="batch_pick">多选图片</string>
+    <string name="batch_start">开始批处理</string>
+    <string name="batch_empty">从相册多选图片，选一个滤镜整批套用。处理走 WorkManager 后台队列，退出页面也不中断</string>
+    <string name="batch_running">%1$d/%2$d 已完成</string>
+    <string name="batch_done">全部完成 ✓ 成功 %1$d 张</string>
+    <string name="batch_filter_label">批处理滤镜</string>
+    <string name="filter_sharpen">锐化</string>
+    <string name="filter_mean_blur">均值模糊</string>
+    <string name="filter_edge">边缘检测</string>
+    <string name="filter_gaussian">高斯模糊</string>
+    <string name="filter_emboss">浮雕</string>
+    <string name="filter_sobel_v">垂直边缘</string>
+    <string name="filter_grayscale">灰度</string>
+    <string name="filter_equalize">直方图均衡</string>
+    <string name="filter_otsu">自动二值化</string>
+    <string name="filter_median">中值滤波</string>
+
+    <!-- 批量完成通知 -->
+    <string name="batch_notify_channel">批量处理通知</string>
+    <string name="batch_notify_title">批量处理完成</string>
+    <string name="batch_notify_text">成功 %1$d / 共 %2$d 张，已存入历史记录</string>
+
+    <!-- 图库多选 -->
+    <string name="gallery_selected_count">已选 %1$d 张</string>
+    <string name="gallery_delete_selected">删除所选</string>
+    <string name="gallery_cancel_selection">取消</string>
+
+    <!-- 统计页 -->
+    <string name="stats_title">图像统计</string>
+    <string name="stats_banner_subtitle">直方图 · 量化指标 · EXIF 元数据</string>
+    <string name="stats_empty_title">还没有可统计的记录</string>
+    <string name="stats_empty_hint">先去图库处理并保存一张图片，再回来查看前后对比</string>
+    <string name="stats_hint">在图库里选一条记录，查看它处理前后的灰度直方图与量化指标</string>
+    <string name="stats_pick_record">选一条历史记录</string>
+    <string name="stats_before">处理前</string>
+    <string name="stats_after">处理后</string>
+    <string name="stats_metrics_title">量化指标对比</string>
+    <string name="stats_exif">EXIF 元数据</string>
+    <string name="stats_exif_empty">这张图没有 EXIF（可能是截图或已压缩转存）</string>
+    <string name="stats_rgb_title">RGB 通道分布</string>
+    <string name="stats_rgb_hint">处理后的 R/G/B 三通道并排柱状（对数刻度），每 4 级灰度合并一档</string>
+    <!-- 直方图稀疏分布说明：二值图/极稀疏图中间留白是数据本身特性，不是渲染故障 -->
+    <string name="stats_sparse_empty">无有效灰度数据</string>
+    <string name="stats_sparse_binary">二值图 · 两级灰度</string>
+    <string name="stats_sparse_few">仅 %1$d 级灰度</string>
+    <string name="stats_same_hint">处理前后灰度分布一致（如二值图锐化），故两列指标相同</string>
+
+    <!-- 设置页 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_banner_subtitle">默认滤镜 · 性能与数据管理</string>
+    <string name="settings_default_filter">默认滤镜</string>
+    <string name="settings_edit_edge">编辑用最长边（像素，越小越快）</string>
+    <string name="settings_auto_share">保存后自动生成分享卡片</string>
+    <string name="settings_clear">清空全部历史</string>
+
+    <!-- 设置：外观 / 语言 / 关于 -->
+    <string name="settings_dark_mode">深色模式</string>
+    <string name="settings_language">界面语言</string>
+    <string name="settings_about">关于 PixelLab</string>
+    <string name="lang_system">跟随系统</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="lang_en">English</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+
+    <!-- 关于页 -->
+    <string name="about_title">关于</string>
+    <string name="about_back">← 返回设置</string>
+    <string name="about_app_name">PixelLab</string>
+    <string name="about_version">版本 %1$s（build %2$d）</string>
+    <string name="about_author_label">作者</string>
+    <string name="about_author">PixelLab Team</string>
+    <string name="about_intro">本地图像处理工具 · 卷积滤镜 / 批量处理 / 离线文字识别</string>
+    <string name="about_tech_label">技术栈</string>
+    <string name="about_tech_body">Kotlin + 协程 · Jetpack（ViewModel / Navigation / DataStore / WorkManager）\nRoom（SQLite，显式迁移保证历史不丢）\nCameraX 拍照 · ML Kit 中文 OCR · Canvas 自绘图表与 PDF 报告\n自实现算法：高斯/中值/双边滤波、CLAHE、Canny、USM、Otsu+形态学、DCT、FFT 频域滤波、直方图匹配</string>
+    <string name="about_license">开源许可</string>
+    <string name="about_license_title">开源许可</string>
+    <string name="about_license_body">AndroidX、Material Components、Kotlin 协程：Apache License 2.0\nRoom / WorkManager / DataStore：Apache License 2.0\nML Kit（Google）：Google APIs Terms of Service\n自研图像算法与 PDF 报告生成：本项目原创实现</string>
+
+    <string name="settings_clear_confirm">将删除 %1$d 条历史记录及对应图片文件，不可恢复。确定？</string>
+    <string name="settings_count">当前历史：%1$d 条</string>
+
+    <!-- 小组件 / 分享 -->
+    <string name="widget_empty">还没处理过图片</string>
+    <string name="widget_open">点按打开像素工坊</string>
+    <string name="card_watermark">PixelLab</string>
+    <string name="card_title">PixelLab 处理报告</string>
+    <string name="share_via">分享处理卡片</string>
+</resources>
