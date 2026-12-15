@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- FileProvider 白名单：只暴露 files/share/，不暴露整个私有目录 -->
-<paths>
-    <files-path name="share" path="share/" />
-</paths>
