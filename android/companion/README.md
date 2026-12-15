@@ -29,7 +29,7 @@ adb install -r companion/build/outputs/apk/debug/companion-debug.apk
 |---|---|
 | 读记录 | `ContentResolver.query(content://com.pixellab.app.photos/records)` |
 | 读缩略图 | `ContentResolver.openInputStream(content://com.pixellab.app.photos/thumb/<id>)` |
-| 权限 | `com.pixellab.app.permission.READ_PHOTOS`（自定义 normal 权限） |
+| 权限 | `com.pixellab.app.permission.READ_PHOTOS`（自定义 signature 权限，仅同签名应用可读） |
 | 变更通知 | 主 App 发 `com.pixellab.companion.DATA_CHANGED` 显式广播 + `notifyChange()` |
 | 写操作 | 仍归主 App 的 Room，Provider 只读 |
 

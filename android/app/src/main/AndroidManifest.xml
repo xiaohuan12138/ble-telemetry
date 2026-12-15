@@ -17,10 +17,11 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
-    <!-- 伴生 App 读取处理历史的自定义权限：normal 级，声明即授予，不暴露给任意第三方 -->
+    <!-- 伴生 App 读取处理历史的自定义权限：signature 级，仅同签名应用可获得。
+         伴生 App 与本 App 在同一工程、同一签名下构建，可读；第三方声明也无法获得。 -->
     <permission
         android:name="com.pixellab.app.permission.READ_PHOTOS"
-        android:protectionLevel="normal" />
+        android:protectionLevel="signature" />
 
     <application
         android:name=".PixelLabApp"

@@ -44,7 +44,8 @@ object AssistantBrain {
 人眼对绿色最敏感、蓝色最弱，所以不能简单取平均。
 实现上为了避开浮点，用整数域 (299r+587g+114b)/1000，单遍 O(N)。"""
         },
-        Entry(listOf("卷积", "convolution", "核", "kernel", "原理")) {
+        // 不放单字"核"：会误命中"核心/审核/核对"。卷积话题由"卷积/convolution/kernel/原理"覆盖。
+        Entry(listOf("卷积", "convolution", "kernel", "原理")) {
             """卷积 = 拿一个 3×3 权值核在图像上滑动，每个位置把邻域像素加权求和。
 数学上是二维离散信号与系统的核心运算：空间域卷积 ⇔ 频域乘积。
 模糊核低通、锐化核高通、边缘核带通——不同核就是不同滤波器。
@@ -115,6 +116,10 @@ object AssistantBrain {
 
     /**
      * 归一化 + 命中计分，返回最匹配的答案；无命中返回默认引导。
+     *
+     * 计分用命中关键词的**字符长度之和**而非命中个数：
+     * "高斯模糊什么原理"命中 Entry(高斯) 的"高斯"(2) 和 Entry(卷积) 的"原理"(2)，
+     * 长度加权不会让只有一个长词的条目输给多个短词；与注释"最长覆盖"一致。
      */
     fun answer(question: String): String {
         val q = question.trim().lowercase().replace(Regex("\\s+"), "")
@@ -123,7 +128,10 @@ object AssistantBrain {
         var bestScore = 0
         for (e in entries) {
             var score = 0
-            for (k in e.keywords) if (k.lowercase() in q) score++
+            for (k in e.keywords) {
+                val kw = k.lowercase()
+                if (kw in q) score += kw.length   // 长关键词覆盖更多问题语义
+            }
             if (score > bestScore) { best = e; bestScore = score }
         }
         return best?.answer?.invoke() ?: defaultReply()

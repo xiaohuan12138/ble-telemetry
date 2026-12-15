@@ -1,5 +1,7 @@
 package com.pixellab.app.ui.editor
 
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -63,7 +65,14 @@ data class EditorState(
     val suggestShare: Boolean = false
 )
 
-class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
+class EditorViewModel(private val app: PixelLabApp) :
+    ViewModel(), ComponentCallbacks2 {
+
+    init {
+        // 注册到 Application：系统内存紧张时能直接回调本 ViewModel 清撤销栈。
+        // onCleared 里注销，避免 ViewModel 销毁后回调泄漏。
+        app.registerComponentCallbacks(this)
+    }
 
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
@@ -492,22 +501,49 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
     }
 
     /**
-     * ML Kit 中文识别器：懒加载单例。
-     * getClient 底层要加载 native 模型（几十毫秒），原来每次识别都新建+close，
-     * 连续点两次 OCR 就重复付两次模型加载成本；改为首次 runOcr 时创建，
-     * ViewModel 销毁（onCleared）时统一释放。
+     * ML Kit 中文识别器：真正用到时才创建的懒加载单例。
+     *
+     * 用可空变量而非 by lazy：by lazy 的委托在 onCleared 里访问 close() 时会
+     * **反向触发初始化**——用户全程没点 OCR，退出编辑页反而加载一遍 native
+     * 模型再立刻 close，白付几十毫秒和一份 native 内存。可空变量保证只有
+     * 真正跑过 OCR 才创建，没用过就是 null，onCleared 什么也不做。
      */
-    private val ocrRecognizer by lazy {
-        com.google.mlkit.vision.text.TextRecognition.getClient(
-            com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions.Builder().build()
-        )
-    }
+    private var ocrRecognizer: com.google.mlkit.vision.text.TextRecognizer? = null
 
-    /** 释放 ML Kit 识别器的 native 资源（离开编辑页时调用） */
+    private fun requireOcrRecognizer() =
+        ocrRecognizer ?: com.google.mlkit.vision.text.TextRecognition.getClient(
+            com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions.Builder().build()
+        ).also { ocrRecognizer = it }
+
+    /** 释放 ML Kit 识别器的 native 资源（仅当确实加载过才释放） */
     override fun onCleared() {
-        ocrRecognizer.close()
+        app.unregisterComponentCallbacks(this)
+        ocrRecognizer?.close()
+        ocrRecognizer = null
+        trimUndoStack()   // 退出编辑页即释放撤销栈持有的 Bitmap 引用
         super.onCleared()
     }
+
+    // ── 低内存兜底：撤销栈持有全尺寸 Bitmap 引用，紧张时优先释放 ─────────────
+    /** 清空撤销栈并同步 UI 的 canUndo（不把 current/base 一起清，画面仍在） */
+    private fun trimUndoStack() {
+        if (undoStack.isEmpty()) return
+        undoStack.clear()
+        lastApplied = null
+        _state.value = _state.value.copy(canUndo = false)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        // 系统明确要求回收内存（后台/低水位）时丢弃撤销历史；
+        // 仅 TRIM_UI_* 轻度提示不动，避免频繁清栈影响正常使用。
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) trimUndoStack()
+    }
+
+    @Suppress("DEPRECATION")   // ComponentCallbacks2 继承的回调
+    override fun onLowMemory() = trimUndoStack()
+
+    @Suppress("DEPRECATION")   // 同上：本类不关心配置变化
+    override fun onConfigurationChanged(newConfig: Configuration) = Unit
 
     /** 还原到最初打开的样子（压栈后清空几何与全部参数，还原本身也可撤销） */
     fun reset() {
@@ -534,7 +570,7 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
             val text = withContext(Dispatchers.Default) {
                 val image = com.google.mlkit.vision.common.InputImage.fromBitmap(bmp, 0)
                 // Task.await()（来自 coroutines-play-services）把回调转 suspend，避免手写嵌套
-                ocrRecognizer.process(image).await().text
+                requireOcrRecognizer().process(image).await().text
             }
             _state.value = _state.value.copy(busy = false, ocrText = text.ifBlank { null })
         }

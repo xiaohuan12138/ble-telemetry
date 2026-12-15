@@ -5,6 +5,7 @@ plugins {
 
 android {
     namespace = "com.pixellab.companion"
+    // 与主 App 保持一致：换机器时两工程一起改为已装平台（详见 app/build.gradle.kts 注释）
     compileSdk = 37
 
     defaultConfig {

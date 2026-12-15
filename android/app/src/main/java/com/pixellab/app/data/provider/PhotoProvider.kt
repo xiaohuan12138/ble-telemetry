@@ -18,8 +18,8 @@ import java.io.File
  *   - content://com.pixellab.app.photos/records        → 最近记录（Cursor）
  *   - content://com.pixellab.app.photos/thumb/<id>     → 缩略图文件（ParcelFileDescriptor）
  *
- * 权限用自定义 normal 级 READ_PHOTOS：伴生 App 声明 uses-permission 即可读，
- * 又不会把内部数据库整体暴露给任意第三方应用。
+ * 权限用自定义 signature 级 READ_PHOTOS：只有与主 App 同签名的伴生 App 可读，
+ * 第三方即便声明 uses-permission 也拿不到，内部历史与 OCR 文本不外泄。
  * 只实现读（query/openFile），写操作一律抛异常——历史记录的写入权仍归主 App。
  */
 class PhotoProvider : ContentProvider() {

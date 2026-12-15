@@ -6,13 +6,15 @@ plugins {
 
 android {
     namespace = "com.pixellab.app"
-    // 37 = 本机 SDK 里唯一安装的编译平台（Sdk\platforms\android-37）
+    // 编译平台：保持与交付环境已安装的 SDK 一致，保证 gradlew 命令行可离线编译。
+    // 换机器若未装 API 37，先在 SDK Manager 安装，或把这里与下方 targetSdk 一并改为
+    // 该机器已装的平台（如 35/36）；Studio 打开工程会自动提示安装缺失平台。
     compileSdk = 37
 
     defaultConfig {
         applicationId = "com.pixellab.app"
         minSdk = 26          // Android 8.0：通知渠道、EXIF 接口行为统一，从这里开始省心
-        targetSdk = 37
+        targetSdk = 37       // 与 compileSdk 保持一致；换平台时两处同步修改
         versionCode = 1
         versionName = "1.0.0"
 
