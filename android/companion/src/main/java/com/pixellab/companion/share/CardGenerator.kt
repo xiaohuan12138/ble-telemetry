@@ -1,7 +1,9 @@
 package com.pixellab.companion.share
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -101,8 +103,22 @@ object CardGenerator {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
+            // clipData 让系统分享面板能预览缩略图，避免 FileProvider 读取被拒
+            clipData = ClipData.newUri(context.contentResolver, "share", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(intent, context.getString(R.string.share_chooser)))
+        // 逐一给可处理该 intent 的应用显式授权，兼容不读取 clipData 的目标与系统 UI
+        val targets = context.packageManager.queryIntentActivities(
+            intent, PackageManager.MATCH_DEFAULT_ONLY
+        )
+        targets.forEach { info ->
+            context.grantUriPermission(
+                info.activityInfo.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        // chooser 自身也要带授权标志，否则系统 UI 读预览时报 Permission Denial
+        val chooser = Intent.createChooser(intent, context.getString(R.string.share_chooser))
+        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(chooser)
     }
 }
