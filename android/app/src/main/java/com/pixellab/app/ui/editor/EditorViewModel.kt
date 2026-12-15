@@ -12,7 +12,7 @@ import com.pixellab.app.image.ProcessEngine
 import com.pixellab.app.image.RecipeChain
 import com.pixellab.app.image.RecipeStep
 import com.pixellab.app.image.Transformer
-import com.pixellab.app.widget.RecentWidgetProvider
+import com.pixellab.app.widget.CompanionNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runInterruptible
@@ -577,7 +577,7 @@ class EditorViewModel(private val app: PixelLabApp) : ViewModel() {
                     createdAt = System.currentTimeMillis()
                 )
             )
-            RecentWidgetProvider.notifyDataChanged(app)   // 让桌面小组件立刻拿到新图
+            CompanionNotifier.notify(app)   // 通知独立伴生 App 刷新小组件与数据
             // "自动分享"不是静默调起分享面板（很骚扰），而是保存后给一个带分享按钮的提示
             val autoShare = app.settings.autoShare.first()
             _state.value = _state.value.copy(

@@ -21,4 +21,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PixelLab"
+// 两个独立可安装的 App：主 App + 小而完整的伴生模块
 include(":app")
+include(":companion")

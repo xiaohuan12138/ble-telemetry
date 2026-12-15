@@ -77,9 +77,10 @@ object AssistantBrain {
 经 FileProvider 提供临时 URI，调系统分享面板发到微信/QQ 等。"""
         },
         Entry(listOf("小组件", "widget", "桌面")) {
-            """桌面小组件显示"最近一次处理"的缩略图和滤镜名。
-数据由 runBlocking 查 Room 最新记录得到；保存新记录时调用 notifyDataChanged() 主动刷新。
-长按桌面空白处 → 添加小组件 → 像素工坊 即可添加。"""
+            """桌面小组件属于独立安装的伴生 App（com.pixellab.companion），显示"最近一次处理"的缩略图和滤镜名。
+数据由伴生 App 通过 ContentResolver 查主 App 的 PhotoProvider 得到；
+主 App 保存记录或批量完成后发 DATA_CHANGED 显式广播，小组件随即刷新，不等 30 分钟轮询。
+长按桌面空白处 → 添加小组件 → PixelLab 伴生模块 即可添加。"""
         },
         Entry(listOf("直方图", "统计", "均值", "标准差", "sigma", "μ")) {
             """统计页展示处理前后的灰度直方图与量化指标：

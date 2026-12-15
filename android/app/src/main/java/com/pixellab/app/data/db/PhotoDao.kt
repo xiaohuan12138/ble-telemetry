@@ -66,6 +66,18 @@ interface PhotoDao {
     suspend fun getBatchRecords(): List<PhotoEntity>
 
 
+    /**
+     * 同步取最近 N 条，供 PhotoProvider 跨进程供数。
+     * ContentProvider.query 跑在 Binder 线程，不适合 suspend/Flow，故单独开同步方法。
+     */
+    @Query("SELECT * FROM photos ORDER BY createdAt DESC LIMIT :limit")
+    fun getRecentSync(limit: Int): List<PhotoEntity>
+
+    /** 同步按 id 取一条，供 Provider 的 openFile 定位缩略图路径 */
+    @Query("SELECT * FROM photos WHERE id = :id")
+    fun getByIdSync(id: Long): PhotoEntity?
+
+
     @Insert
     suspend fun insert(photo: PhotoEntity): Long
 

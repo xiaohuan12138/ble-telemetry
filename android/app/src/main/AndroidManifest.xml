@@ -17,6 +17,11 @@
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
 
+    <!-- 伴生 App 读取处理历史的自定义权限：normal 级，声明即授予，不暴露给任意第三方 -->
+    <permission
+        android:name="com.pixellab.app.permission.READ_PHOTOS"
+        android:protectionLevel="normal" />
+
     <application
         android:name=".PixelLabApp"
         android:allowBackup="true"
@@ -47,16 +52,13 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- 桌面小组件：主屏展示最近处理图 + 一键打开 -->
-        <receiver
-            android:name=".widget.RecentWidgetProvider"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/recent_widget_info" />
-        </receiver>
+        <!-- 数据出口：伴生 App（独立安装包）通过它读取处理历史与缩略图。
+             小组件已移到 com.pixellab.companion，主 App 只负责供数与发变更广播。 -->
+        <provider
+            android:name=".data.provider.PhotoProvider"
+            android:authorities="com.pixellab.app.photos"
+            android:exported="true"
+            android:readPermission="com.pixellab.app.permission.READ_PHOTOS"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

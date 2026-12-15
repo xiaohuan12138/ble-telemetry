@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 读主 App 通过 ContentProvider 暴露的处理历史 -->
+    <uses-permission android:name="com.pixellab.app.permission.READ_PHOTOS" />
+
+    <!-- Android 11+ 跨包可见性：要显式声明才能查询/拉起主 App -->
+    <queries>
+        <package android:name="com.pixellab.app" />
+    </queries>
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Companion">
+
+        <!-- 伴生模块自己的启动入口：可独立启动、独立演示 -->
+        <activity
+            android:name=".CompanionActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- P4 分享/导出卡片：白名单只暴露 files/share/ -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.pixellab.companion.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- P1 桌面小组件：主屏展示最近处理图，点按打开主 App -->
+        <receiver
+            android:name=".widget.RecentWidgetProvider"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/recent_widget_info" />
+        </receiver>
+
+        <!-- 主 App 保存/批量完成后发来的显式广播，触发小组件立即刷新 -->
+        <receiver
+            android:name=".widget.CompanionRefreshReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.pixellab.companion.DATA_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

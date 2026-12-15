@@ -9,7 +9,7 @@ import com.pixellab.app.R
 import com.pixellab.app.data.db.PhotoEntity
 import com.pixellab.app.image.ProcessEngine
 import com.pixellab.app.image.Transformer
-import com.pixellab.app.widget.RecentWidgetProvider
+import com.pixellab.app.widget.CompanionNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -93,8 +93,8 @@ class BatchWorker(appContext: Context, params: WorkerParameters) :
             )
         }
 
-        // 批量完成后刷新小组件 + 发系统通知（后台任务闭环：用户离开页面也能知道结果）
-        RecentWidgetProvider.notifyDataChanged(applicationContext)
+        // 批量完成后通知独立伴生 App 刷新小组件 + 发系统通知（后台任务闭环）
+        CompanionNotifier.notify(applicationContext)
         notifyDone(ok, paths.size)
 
         return Result.success(
