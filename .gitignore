@@ -1,6 +1,7 @@
 # 本地工具与旧工程目录（不进入交付仓库）
 .workbuddy/
 android/
+delivery/
 *.iml
 .DS_Store
 *.miora

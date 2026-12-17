@@ -9,7 +9,8 @@ Android 图像信号处理工具 —— 核心算法纯手写，不依赖任何�
 | **基础版** | `basic/` | 仅主 App（`:app`），**不含伴生模块** | 1 个 APK | `cd basic && ./gradlew :app:assembleDebug` |
 | **加强版** | `enhanced/` | 主 App（`:app`）**内嵌伴生模块**：桌面小组件 + 分享导出卡片 | 1 个 APK | `cd enhanced && ./gradlew :app:assembleDebug` |
 
-两版都是**单个 App、单个 APK**，各自可独立编译、独立安装、独立运行。
+两版**分两个文件夹交代码**：`basic/` 与 `enhanced/` 各是一份完整、独立的
+Gradle 工程，各自可独立编译、独立安装、独立运行，都是**单个 App、单个 APK**。
 区别只有一处：**加强版在主 App 内部附带伴生模块，基础版不带**。
 伴生模块不是独立 App，没有第二个 `applicationId`、没有第二个 launcher，
 与主 App 同进程、共用同一份 Room 数据，只是通过系统入口（主屏小组件、
@@ -60,8 +61,7 @@ enhanced/app/src/main/java/com/pixellab/app/
 ├── widget/     # RecentWidgetProvider：内嵌伴生模块（P1）
 └── ui/         # 图库 / 编辑 / 相机 / 批量 / 统计 / 设置 / 查看器 / AI 助手
 
-basic/           # 基础版：与 enhanced/app 相同的主 App，去掉 widget/ 与 share/ 中的伴生能力
-delivery/        # 文档、录屏、截图、源码包与安装包
+basic/           # 基础版：与 enhanced/app 相同的主 App，不含伴生模块
 docs/            # 设计概览
 ```
 
