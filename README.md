@@ -22,6 +22,15 @@ WorkManager 批量、直方图统计、卷积演示、AI 助手这些主 App 能
 
 版本标签：`v1.0-basic`（基础版）、`v2.0-enhanced`（加强版）。
 
+## 提交物文件夹
+
+每个版本除源码工程外，另有一份完整提交物（演示视频 / PPT / 源码包 / 代码问答卷 / 开发文档）：
+
+| 文件夹 | 对应版本 |
+|---|---|
+| `Basic-Submission/` | 基础版提交物 |
+| `Enhanced-Submission/` | 加强版提交物 |
+
 ## 功能
 
 | 模块 | 说明 |
@@ -61,8 +70,10 @@ enhanced/app/src/main/java/com/pixellab/app/
 ├── widget/     # RecentWidgetProvider：内嵌伴生模块（P1）
 └── ui/         # 图库 / 编辑 / 相机 / 批量 / 统计 / 设置 / 查看器 / AI 助手
 
-basic/           # 基础版：与 enhanced/app 相同的主 App，不含伴生模块
-docs/            # 设计概览
+basic/                # 基础版：与 enhanced/app 相同的主 App，不含伴生模块
+Basic-Submission/     # 基础版提交物（视频/PPT/源码包/问答卷/文档）
+Enhanced-Submission/  # 加强版提交物（视频/PPT/源码包/问答卷/文档）
+docs/                 # 设计概览
 ```
 
 ## 构建
